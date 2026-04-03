@@ -1,36 +1,76 @@
 {
+  "domains": [
+    {
+      "id": "ml-fundamentals",
+      "label": "ML 기초",
+      "subtitle": "데이터와 학습의 첫 걸음",
+      "color": "#3b82f6",
+      "icon": "📊",
+      "weeks": [1]
+    },
+    {
+      "id": "neural-networks",
+      "label": "신경망 원리",
+      "subtitle": "뉴런에서 딥러닝까지",
+      "color": "#8b5cf6",
+      "icon": "🧠",
+      "weeks": [2]
+    },
+    {
+      "id": "vision-ai",
+      "label": "Vision AI",
+      "subtitle": "이미지를 이해하는 AI",
+      "color": "#ec4899",
+      "icon": "👁️",
+      "weeks": [3, 4]
+    },
+    {
+      "id": "nlp-transformer",
+      "label": "NLP & Transformer",
+      "subtitle": "언어를 이해하는 AI",
+      "color": "#22c55e",
+      "icon": "💬",
+      "weeks": [5, 6]
+    }
+  ],
+  "domainEdges": [
+    { "source": "ml-fundamentals", "target": "neural-networks" },
+    { "source": "neural-networks", "target": "vision-ai" },
+    { "source": "neural-networks", "target": "nlp-transformer" },
+    { "source": "vision-ai", "target": "nlp-transformer" }
+  ],
   "nodes": [
     { "id": "w1", "type": "week", "label": "1주차", "subtitle": "AI / ML / DL 기초", "week": 1 },
-    { "id": "w1-ai-ml-dl", "type": "topic", "label": "AI·ML·DL 개념", "week": 1, "slug": "ai-ml-dl-basics", "required": true },
-    { "id": "w1-traditional-vs-ml", "type": "topic", "label": "전통 vs ML", "week": 1, "slug": "traditional-vs-ml", "required": true },
-    { "id": "w1-regression", "type": "topic", "label": "선형·로지스틱 회귀", "week": 1, "slug": "regression", "required": true },
-    { "id": "w1-preprocessing", "type": "topic", "label": "데이터 전처리", "week": 1, "slug": "preprocessing", "required": true },
-    { "id": "w1-split", "type": "topic", "label": "학습/검증/테스트 분리", "week": 1, "slug": "train-val-test", "required": true },
+    { "id": "w1-ai-ml-dl", "type": "topic", "label": "AI·ML·DL 개념", "week": 1, "slug": "ai-ml-dl-basics", "required": true, "domain": "ml-fundamentals" },
+    { "id": "w1-traditional-vs-ml", "type": "topic", "label": "전통 vs ML", "week": 1, "slug": "traditional-vs-ml", "required": true, "domain": "ml-fundamentals" },
+    { "id": "w1-regression", "type": "topic", "label": "선형·로지스틱 회귀", "week": 1, "slug": "regression", "required": true, "domain": "ml-fundamentals" },
+    { "id": "w1-preprocessing", "type": "topic", "label": "데이터 전처리", "week": 1, "slug": "preprocessing", "required": true, "domain": "ml-fundamentals" },
+    { "id": "w1-split", "type": "topic", "label": "학습/검증/테스트 분리", "week": 1, "slug": "train-val-test", "required": true, "domain": "ml-fundamentals" },
 
     { "id": "w2", "type": "week", "label": "2주차", "subtitle": "신경망 구조 & 학습 원리", "week": 2 },
-    { "id": "w2-nn-structure", "type": "topic", "label": "신경망 구조", "week": 2, "slug": "nn-structure", "required": true },
-    { "id": "w2-backprop", "type": "topic", "label": "순전파·역전파·경사하강법", "week": 2, "slug": "backprop", "required": true },
-    { "id": "w2-activation", "type": "topic", "label": "활성화·손실 함수", "week": 2, "slug": "activation-loss", "required": true },
-    { "id": "w2-overfitting", "type": "topic", "label": "과적합·Dropout·BN", "week": 2, "slug": "overfitting", "required": true },
+    { "id": "w2-nn-structure", "type": "topic", "label": "신경망 구조", "week": 2, "slug": "nn-structure", "required": true, "domain": "neural-networks" },
+    { "id": "w2-backprop", "type": "topic", "label": "순전파·역전파·경사하강법", "week": 2, "slug": "backprop", "required": true, "domain": "neural-networks" },
+    { "id": "w2-activation", "type": "topic", "label": "활성화·손실 함수", "week": 2, "slug": "activation-loss", "required": true, "domain": "neural-networks" },
+    { "id": "w2-overfitting", "type": "topic", "label": "과적합·Dropout·BN", "week": 2, "slug": "overfitting", "required": true, "domain": "neural-networks" },
 
     { "id": "w3", "type": "week", "label": "3주차", "subtitle": "Vision AI 기초", "week": 3 },
-    { "id": "w3-image-data", "type": "topic", "label": "이미지 데이터 특성", "week": 3, "slug": "image-data", "required": true },
-    { "id": "w3-cnn", "type": "topic", "label": "CNN 구조", "week": 3, "slug": "cnn", "required": true },
+    { "id": "w3-image-data", "type": "topic", "label": "이미지 데이터 특성", "week": 3, "slug": "image-data", "required": true, "domain": "vision-ai" },
+    { "id": "w3-cnn", "type": "topic", "label": "CNN 구조", "week": 3, "slug": "cnn", "required": true, "domain": "vision-ai" },
 
     { "id": "w4", "type": "week", "label": "4주차", "subtitle": "Vision AI 심화", "week": 4 },
-    { "id": "w4-resnet", "type": "topic", "label": "ResNet·Residual Connection", "week": 4, "slug": "resnet", "required": true },
-    { "id": "w4-transfer", "type": "topic", "label": "Transfer Learning", "week": 4, "slug": "transfer-learning", "required": true },
-    { "id": "w4-augmentation", "type": "topic", "label": "데이터 증강", "week": 4, "slug": "augmentation", "required": true },
+    { "id": "w4-resnet", "type": "topic", "label": "ResNet·Residual Connection", "week": 4, "slug": "resnet", "required": true, "domain": "vision-ai" },
+    { "id": "w4-transfer", "type": "topic", "label": "Transfer Learning", "week": 4, "slug": "transfer-learning", "required": true, "domain": "vision-ai" },
+    { "id": "w4-augmentation", "type": "topic", "label": "데이터 증강", "week": 4, "slug": "augmentation", "required": true, "domain": "vision-ai" },
 
     { "id": "w5", "type": "week", "label": "5주차", "subtitle": "NLP 기초 & Attention", "week": 5 },
-    { "id": "w5-text-embed", "type": "topic", "label": "텍스트 전처리·임베딩", "week": 5, "slug": "text-embedding", "required": true },
-    { "id": "w5-rnn", "type": "topic", "label": "RNN·LSTM·GRU", "week": 5, "slug": "rnn-lstm", "required": true },
-    { "id": "w5-attention", "type": "topic", "label": "Seq2Seq·Attention", "week": 5, "slug": "attention", "required": true },
+    { "id": "w5-text-embed", "type": "topic", "label": "텍스트 전처리·임베딩", "week": 5, "slug": "text-embedding", "required": true, "domain": "nlp-transformer" },
+    { "id": "w5-rnn", "type": "topic", "label": "RNN·LSTM·GRU", "week": 5, "slug": "rnn-lstm", "required": true, "domain": "nlp-transformer" },
+    { "id": "w5-attention", "type": "topic", "label": "Seq2Seq·Attention", "week": 5, "slug": "attention", "required": true, "domain": "nlp-transformer" },
 
     { "id": "w6", "type": "week", "label": "6주차", "subtitle": "Transformer 원리", "week": 6 },
-    { "id": "w6-transformer", "type": "topic", "label": "Transformer 구조", "week": 6, "slug": "transformer", "required": true },
-    { "id": "w6-ffn-residual", "type": "topic", "label": "FFN·Residual·LayerNorm", "week": 6, "slug": "ffn-residual", "required": true },
-    { "id": "w6-bert-gpt", "type": "topic", "label": "BERT vs GPT", "week": 6, "slug": "bert-gpt", "required": true }
+    { "id": "w6-transformer", "type": "topic", "label": "Transformer 구조", "week": 6, "slug": "transformer", "required": true, "domain": "nlp-transformer" },
+    { "id": "w6-ffn-residual", "type": "topic", "label": "FFN·Residual·LayerNorm", "week": 6, "slug": "ffn-residual", "required": true, "domain": "nlp-transformer" },
+    { "id": "w6-bert-gpt", "type": "topic", "label": "BERT vs GPT", "week": 6, "slug": "bert-gpt", "required": true, "domain": "nlp-transformer" }
   ],
   "edges": [
     { "source": "w1", "target": "w1-ai-ml-dl" },

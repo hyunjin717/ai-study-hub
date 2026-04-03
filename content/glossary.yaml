@@ -46,6 +46,18 @@
   weeks: [1]
   related: [supervised, unsupervised]
 
+- id: self-supervised
+  term: 자기지도학습 (Self-Supervised Learning)
+  definition: 레이블 없이 데이터 자체에서 학습 신호를 생성하여 표현을 학습하는 방식 (예 - 다음 토큰 예측, 마스크 복원)
+  weeks: [1]
+  related: [supervised, unsupervised, semi-supervised]
+
+- id: semi-supervised
+  term: 준지도학습 (Semi-Supervised Learning)
+  definition: 소량의 레이블 데이터와 대량의 비레이블 데이터를 함께 활용하는 학습 방식
+  weeks: [1]
+  related: [supervised, unsupervised, self-supervised]
+
 - id: linear-regression
   term: 선형 회귀 (Linear Regression)
   definition: 연속적인 출력값을 예측하기 위해 입력과 출력 사이의 선형 관계를 모델링하는 알고리즘

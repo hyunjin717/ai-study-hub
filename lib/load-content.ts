@@ -39,6 +39,7 @@ export interface CurriculumNode {
   week: number
   slug?: string
   required?: boolean
+  domain?: string
 }
 
 export interface CurriculumEdge {
@@ -46,7 +47,18 @@ export interface CurriculumEdge {
   target: string
 }
 
+export interface DomainInfo {
+  id: string
+  label: string
+  subtitle: string
+  color: string
+  icon: string
+  weeks: number[]
+}
+
 export interface CurriculumGraph {
+  domains: DomainInfo[]
+  domainEdges: CurriculumEdge[]
   nodes: CurriculumNode[]
   edges: CurriculumEdge[]
 }

@@ -67,7 +67,7 @@ export default function RootLayout({
             className="hidden lg:block w-64 border-r overflow-y-auto shrink-0"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
           >
-            <SvgMiniMap nodes={graph.nodes} />
+            <SvgMiniMap nodes={graph.nodes} domains={graph.domains} />
           </aside>
 
           {/* Content */}
