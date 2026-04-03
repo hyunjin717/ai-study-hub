@@ -1,0 +1,221 @@
+- id: ai
+  term: 인공지능 (Artificial Intelligence, AI)
+  definition: 인간의 학습, 추론, 지각 능력을 컴퓨터로 구현하는 기술의 총칭
+  weeks: [1]
+  related: [ml, dl]
+
+- id: ml
+  term: 머신러닝 (Machine Learning, ML)
+  definition: 명시적 프로그래밍 없이 데이터에서 패턴을 학습하여 예측하는 AI의 하위 분야
+  weeks: [1, 2]
+  related: [ai, dl, supervised, unsupervised]
+
+- id: feature-engineering
+  term: 특성 공학 (Feature Engineering)
+  definition: 원시 데이터에서 모델 학습에 유용한 입력 변수(특성)를 선택하거나 새로 만드는 과정
+  weeks: [1, 2]
+  related: [ml, supervised]
+
+- id: supervised-learning
+  term: 지도학습 (Supervised Learning)
+  definition: 입력과 정답(레이블)이 쌍으로 주어진 데이터로 학습하는 방식. supervised의 별칭
+  weeks: [1]
+  related: [supervised, unsupervised, ml]
+
+- id: dl
+  term: 딥러닝 (Deep Learning, DL)
+  definition: 다층 신경망을 사용하여 고수준 추상화를 자동으로 학습하는 머신러닝의 하위 분야
+  weeks: [1, 2, 3]
+  related: [ml, neural-network]
+
+- id: supervised
+  term: 지도학습 (Supervised Learning)
+  definition: 입력과 정답(레이블)이 쌍으로 주어진 데이터로 학습하는 방식
+  weeks: [1]
+  related: [unsupervised, reinforcement]
+
+- id: unsupervised
+  term: 비지도학습 (Unsupervised Learning)
+  definition: 레이블 없이 데이터의 구조나 패턴을 스스로 발견하는 학습 방식
+  weeks: [1]
+  related: [supervised, reinforcement]
+
+- id: reinforcement
+  term: 강화학습 (Reinforcement Learning)
+  definition: 환경과 상호작용하며 보상을 최대화하는 행동을 학습하는 방식
+  weeks: [1]
+  related: [supervised, unsupervised]
+
+- id: linear-regression
+  term: 선형 회귀 (Linear Regression)
+  definition: 연속적인 출력값을 예측하기 위해 입력과 출력 사이의 선형 관계를 모델링하는 알고리즘
+  weeks: [1]
+  related: [logistic-regression]
+
+- id: logistic-regression
+  term: 로지스틱 회귀 (Logistic Regression)
+  definition: 시그모이드 함수를 사용하여 이진 분류 문제를 해결하는 알고리즘
+  weeks: [1, 2]
+  related: [linear-regression, sigmoid]
+
+- id: normalization
+  term: 정규화 (Normalization)
+  definition: 데이터의 범위를 일정한 스케일로 변환하는 전처리 기법 (예 - Min-Max, Z-score)
+  weeks: [1, 2]
+  related: [preprocessing]
+
+- id: encoding
+  term: 인코딩 (Encoding)
+  definition: 범주형 데이터를 수치로 변환하는 과정 (예 - One-Hot, Label Encoding)
+  weeks: [1]
+  related: [preprocessing]
+
+- id: train-val-test
+  term: 학습/검증/테스트 분리
+  definition: 데이터를 훈련용(학습), 검증용(하이퍼파라미터 튜닝), 테스트용(최종 평가)으로 나누는 기법
+  weeks: [1]
+  related: [cross-validation, overfitting]
+
+- id: cross-validation
+  term: 교차 검증 (Cross-Validation)
+  definition: 데이터를 K개 폴드로 나누어 각각을 검증 세트로 사용하며 모델을 평가하는 기법
+  weeks: [1]
+  related: [train-val-test]
+
+- id: neural-network
+  term: 신경망 (Neural Network)
+  definition: 뉴런을 모방한 노드들이 레이어로 연결된 수학적 모델
+  weeks: [2, 3]
+  related: [dl, backpropagation]
+
+- id: backpropagation
+  term: 역전파 (Backpropagation)
+  definition: 출력 오차를 역방향으로 전파하며 가중치를 업데이트하는 학습 알고리즘
+  weeks: [2, 5]
+  related: [gradient-descent, chain-rule]
+
+- id: gradient-descent
+  term: 경사하강법 (Gradient Descent)
+  definition: 손실 함수의 기울기를 따라 파라미터를 반복적으로 업데이트하여 최솟값을 찾는 최적화 알고리즘
+  weeks: [2]
+  related: [backpropagation, loss-function]
+
+- id: sigmoid
+  term: 시그모이드 (Sigmoid)
+  definition: 입력을 0과 1 사이의 값으로 변환하는 S자형 활성화 함수
+  weeks: [2]
+  related: [relu, activation-function]
+
+- id: relu
+  term: ReLU (Rectified Linear Unit)
+  definition: max(0, x)로 정의되는 활성화 함수. 음수는 0, 양수는 그대로 출력
+  weeks: [2]
+  related: [sigmoid, activation-function]
+
+- id: loss-function
+  term: 손실 함수 (Loss Function)
+  definition: 모델의 예측과 실제 값 사이의 차이를 수치화하는 함수 (예 - MSE, Cross-Entropy)
+  weeks: [2]
+  related: [gradient-descent, backpropagation]
+
+- id: overfitting
+  term: 과적합 (Overfitting)
+  definition: 모델이 학습 데이터에 지나치게 맞춰져서 새로운 데이터에 대한 일반화 능력이 떨어지는 현상
+  weeks: [1, 2]
+  related: [dropout, batch-normalization, train-val-test]
+
+- id: dropout
+  term: 드롭아웃 (Dropout)
+  definition: 학습 중 무작위로 뉴런을 비활성화하여 과적합을 방지하는 정규화 기법
+  weeks: [2]
+  related: [overfitting, batch-normalization]
+
+- id: batch-normalization
+  term: 배치 정규화 (Batch Normalization)
+  definition: 각 미니배치의 활성화 값을 정규화하여 학습을 안정화하고 가속하는 기법
+  weeks: [2]
+  related: [dropout, overfitting]
+
+- id: cnn
+  term: CNN (Convolutional Neural Network)
+  definition: 합성곱 연산을 사용하여 이미지의 공간적 구조를 학습하는 신경망 아키텍처
+  weeks: [3, 4]
+  related: [convolution, pooling]
+
+- id: convolution
+  term: 합성곱 (Convolution)
+  definition: 필터(커널)를 입력 데이터에 슬라이딩하며 적용하여 특성 맵을 생성하는 연산
+  weeks: [3]
+  related: [cnn, pooling, stride, padding]
+
+- id: pooling
+  term: 풀링 (Pooling)
+  definition: 특성 맵의 크기를 줄이면서 중요한 특성을 보존하는 다운샘플링 연산 (예 - Max Pooling)
+  weeks: [3]
+  related: [cnn, convolution]
+
+- id: resnet
+  term: ResNet (Residual Network)
+  definition: 잔차 연결(skip connection)을 도입하여 매우 깊은 신경망의 학습을 가능하게 한 아키텍처
+  weeks: [4, 6]
+  related: [residual-connection, transfer-learning]
+
+- id: residual-connection
+  term: 잔차 연결 (Residual Connection / Skip Connection)
+  definition: 입력을 출력에 직접 더하여 기울기 소실 문제를 완화하는 구조
+  weeks: [4, 6]
+  related: [resnet, layer-normalization]
+
+- id: transfer-learning
+  term: 전이 학습 (Transfer Learning)
+  definition: 사전 학습된 모델의 지식을 새로운 작업에 재활용하는 학습 전략
+  weeks: [4]
+  related: [fine-tuning, feature-extraction]
+
+- id: rnn
+  term: RNN (Recurrent Neural Network)
+  definition: 순서가 있는 데이터를 처리하기 위해 이전 상태를 다음 단계에 전달하는 신경망
+  weeks: [5]
+  related: [lstm, gru, vanishing-gradient]
+
+- id: lstm
+  term: LSTM (Long Short-Term Memory)
+  definition: 게이트 메커니즘으로 장기 의존성을 학습할 수 있는 RNN의 변형
+  weeks: [5]
+  related: [rnn, gru]
+
+- id: attention
+  term: 어텐션 메커니즘 (Attention Mechanism)
+  definition: 입력 시퀀스의 각 위치에 다른 중요도(가중치)를 부여하여 관련 정보에 집중하는 기법
+  weeks: [5, 6]
+  related: [self-attention, transformer]
+
+- id: transformer
+  term: 트랜스포머 (Transformer)
+  definition: Self-Attention 기반의 시퀀스 모델. RNN 없이 병렬 처리가 가능하여 NLP의 표준이 된 아키텍처
+  weeks: [6]
+  related: [self-attention, multi-head-attention, positional-encoding]
+
+- id: self-attention
+  term: 셀프 어텐션 (Self-Attention)
+  definition: 같은 시퀀스 내의 모든 위치 간의 관계를 계산하는 어텐션 메커니즘
+  weeks: [6]
+  related: [attention, transformer, multi-head-attention]
+
+- id: positional-encoding
+  term: 위치 인코딩 (Positional Encoding)
+  definition: 트랜스포머에 순서 정보를 주입하기 위해 각 위치에 고유한 벡터를 더하는 기법
+  weeks: [6]
+  related: [transformer]
+
+- id: bert
+  term: BERT (Bidirectional Encoder Representations from Transformers)
+  definition: 양방향 문맥을 이해하는 Encoder-only 트랜스포머 모델. 마스크 언어 모델링으로 사전 학습
+  weeks: [6]
+  related: [transformer, gpt]
+
+- id: gpt
+  term: GPT (Generative Pre-trained Transformer)
+  definition: 다음 토큰을 예측하는 Decoder-only 트랜스포머 모델. 텍스트 생성에 특화
+  weeks: [6]
+  related: [transformer, bert]

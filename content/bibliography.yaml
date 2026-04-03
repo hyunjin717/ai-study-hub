@@ -1,0 +1,183 @@
+- id: goodfellow2016
+  type: book
+  title: "Deep Learning"
+  authors: ["Goodfellow, I.", "Bengio, Y.", "Courville, A."]
+  year: 2016
+  url: "https://www.deeplearningbook.org/"
+  accessed: "2026-04-03"
+
+- id: cs231n
+  type: course
+  title: "CS231n: Convolutional Neural Networks for Visual Recognition"
+  authors: ["Stanford University"]
+  year: 2024
+  url: "http://cs231n.stanford.edu/"
+  accessed: "2026-04-03"
+
+- id: cs224n
+  type: course
+  title: "CS224n: Natural Language Processing with Deep Learning"
+  authors: ["Stanford University"]
+  year: 2024
+  url: "http://web.stanford.edu/class/cs224n/"
+  accessed: "2026-04-03"
+
+- id: resnet2015
+  type: paper
+  title: "Deep Residual Learning for Image Recognition"
+  authors: ["He, K.", "Zhang, X.", "Ren, S.", "Sun, J."]
+  year: 2015
+  url: "https://arxiv.org/abs/1512.03385"
+  accessed: "2026-04-03"
+
+- id: attention2017
+  type: paper
+  title: "Attention Is All You Need"
+  authors: ["Vaswani, A.", "Shazeer, N.", "Parmar, N.", "et al."]
+  year: 2017
+  url: "https://arxiv.org/abs/1706.03762"
+  accessed: "2026-04-03"
+
+- id: lecun1998
+  type: paper
+  title: "Gradient-Based Learning Applied to Document Recognition"
+  authors: ["LeCun, Y.", "Bottou, L.", "Bengio, Y.", "Haffner, P."]
+  year: 1998
+  url: "http://yann.lecun.com/exdb/publis/pdf/lecun-98.pdf"
+  accessed: "2026-04-03"
+
+- id: rumelhart1986
+  type: paper
+  title: "Learning representations by back-propagating errors"
+  authors: ["Rumelhart, D.E.", "Hinton, G.E.", "Williams, R.J."]
+  year: 1986
+  url: "https://www.nature.com/articles/323533a0"
+  accessed: "2026-04-03"
+
+- id: hastie2009
+  type: book
+  title: "The Elements of Statistical Learning"
+  authors: ["Hastie, T.", "Tibshirani, R.", "Friedman, J."]
+  year: 2009
+  url: "https://hastie.su.domains/ElemStatLearn/"
+  accessed: "2026-04-03"
+
+- id: dropout2014
+  type: paper
+  title: "Dropout: A Simple Way to Prevent Neural Networks from Overfitting"
+  authors: ["Srivastava, N.", "Hinton, G.", "Krizhevsky, A.", "et al."]
+  year: 2014
+  url: "https://jmlr.org/papers/v15/srivastava14a.html"
+  accessed: "2026-04-03"
+
+- id: batch-norm2015
+  type: paper
+  title: "Batch Normalization: Accelerating Deep Network Training"
+  authors: ["Ioffe, S.", "Szegedy, C."]
+  year: 2015
+  url: "https://arxiv.org/abs/1502.03167"
+  accessed: "2026-04-03"
+
+- id: hochreiter1997
+  type: paper
+  title: "Long Short-Term Memory"
+  authors: ["Hochreiter, S.", "Schmidhuber, J."]
+  year: 1997
+  url: "https://www.bioinf.jku.at/publications/older/2604.pdf"
+  accessed: "2026-04-03"
+
+- id: devlin2019
+  type: paper
+  title: "BERT: Pre-training of Deep Bidirectional Transformers"
+  authors: ["Devlin, J.", "Chang, M.", "Lee, K.", "Toutanova, K."]
+  year: 2019
+  url: "https://arxiv.org/abs/1810.04805"
+  accessed: "2026-04-03"
+
+- id: 3blue1brown-nn
+  type: video
+  title: "Neural Networks (3Blue1Brown 시리즈)"
+  authors: ["3Blue1Brown"]
+  year: 2017
+  url: "https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi"
+  accessed: "2026-04-03"
+
+- id: mitchell1997
+  type: book
+  title: "Machine Learning"
+  authors: ["Mitchell, T.M."]
+  year: 1997
+  url: "https://www.cs.cmu.edu/~tom/mlbook.html"
+  accessed: "2026-04-03"
+
+- id: kohavi1995
+  type: paper
+  title: "A Study of Cross-Validation and Bootstrap for Accuracy Estimation and Model Selection"
+  authors: ["Kohavi, R."]
+  year: 1995
+  url: "https://ai.stanford.edu/~ronnyk/accEst.pdf"
+  accessed: "2026-04-03"
+
+- id: andrew-ng-ml
+  type: course
+  title: "Machine Learning Specialization"
+  authors: ["Andrew Ng"]
+  year: 2022
+  url: "https://www.coursera.org/specializations/machine-learning-introduction"
+  accessed: "2026-04-03"
+
+- id: bishop2006
+  type: book
+  title: "Pattern Recognition and Machine Learning"
+  authors: ["Bishop, C.M."]
+  year: 2006
+  url: "https://www.microsoft.com/en-us/research/publication/pattern-recognition-machine-learning/"
+  accessed: "2026-04-03"
+
+- id: murphy2022
+  type: book
+  title: "Probabilistic Machine Learning: An Introduction"
+  authors: ["Murphy, K.P."]
+  year: 2022
+  url: "https://probml.github.io/pml-book/book1.html"
+  accessed: "2026-04-03"
+
+- id: russell2021
+  type: book
+  title: "Artificial Intelligence: A Modern Approach"
+  authors: ["Russell, S.", "Norvig, P."]
+  year: 2021
+  url: "https://aima.cs.berkeley.edu/"
+  accessed: "2026-04-03"
+
+- id: sutton2018
+  type: book
+  title: "Reinforcement Learning: An Introduction"
+  authors: ["Sutton, R.S.", "Barto, A.G."]
+  year: 2018
+  url: "http://incompleteideas.net/book/the-book-2nd.html"
+  accessed: "2026-04-03"
+
+- id: silver2016
+  type: paper
+  title: "Mastering the game of Go with deep neural networks and tree search"
+  authors: ["Silver, D.", "Huang, A.", "Maddison, C.J.", "et al."]
+  year: 2016
+  url: "https://www.nature.com/articles/nature16961"
+  accessed: "2026-04-03"
+
+- id: sklearn-docs
+  type: web
+  title: "scikit-learn User Guide: Preprocessing data"
+  authors: ["scikit-learn developers"]
+  year: 2024
+  url: "https://scikit-learn.org/stable/modules/preprocessing.html"
+  accessed: "2026-04-03"
+
+- id: muller2016
+  type: book
+  title: "Introduction to Machine Learning with Python"
+  authors: ["Mueller, A.C.", "Guido, S."]
+  year: 2016
+  url: "https://www.oreilly.com/library/view/introduction-to-machine/9781449369880/"
+  accessed: "2026-04-03"

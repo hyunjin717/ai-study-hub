@@ -1,0 +1,65 @@
+# Week 1: AI / ML / DL 기초 — 예상 질문
+
+# 교수님 질문
+- question: "머신러닝과 딥러닝의 가장 핵심적인 차이는 무엇인가요?"
+  type: professor
+  answer: "머신러닝은 사람이 특성(feature)을 직접 설계하지만, 딥러닝은 원시 데이터에서 특성을 자동으로 학습합니다. 이 '표현 학습(representation learning)'이 핵심 차이입니다. 예를 들어 이미지 분류에서 ML은 엣지, 색상 히스토그램 등을 수동으로 추출하지만, DL은 픽셀 데이터를 직접 입력받아 필요한 특성을 스스로 학습합니다."
+  sources: ["goodfellow2016"]
+  difficulty: basic
+
+- question: "지도학습과 비지도학습을 구분하는 기준은 정확히 무엇인가요?"
+  type: professor
+  answer: "학습 데이터에 정답 레이블(label)이 있는지 여부입니다. 지도학습은 입력-출력 쌍 (x, y)이 주어지고 모델이 x→y 매핑을 학습합니다. 비지도학습은 입력 x만 주어지고, 데이터 자체의 구조(클러스터, 분포, 차원)를 발견합니다."
+  sources: ["goodfellow2016"]
+  difficulty: basic
+
+- question: "강화학습은 지도학습의 일종인가요? 아니라면 어떤 점이 다른가요?"
+  type: professor
+  answer: "아닙니다. 강화학습은 정답 레이블 대신 보상(reward) 신호를 받습니다. 에이전트가 환경과 상호작용하면서 누적 보상을 최대화하는 정책(policy)을 학습합니다. 지도학습은 즉각적인 정답을 제공하지만, 강화학습의 보상은 지연되고(delayed) 희소할(sparse) 수 있다는 점이 핵심 차이입니다."
+  sources: ["goodfellow2016"]
+  difficulty: intermediate
+
+- question: "선형 회귀에서 경사하강법을 사용하는 이유는 무엇인가요? 정규 방정식으로도 해를 구할 수 있지 않나요?"
+  type: professor
+  answer: "정규 방정식(Normal Equation)은 데이터가 작을 때 사용 가능하지만, 특성 수가 많아지면 행렬 역행렬 계산이 O(n^3)으로 비효율적입니다. 경사하강법은 반복적으로 손실을 줄여나가므로 대규모 데이터에도 확장 가능합니다. 또한 정규 방정식은 선형 회귀에만 적용되지만, 경사하강법은 비선형 모델에도 범용적으로 사용됩니다."
+  sources: ["goodfellow2016"]
+  difficulty: advanced
+
+- question: "데이터 전처리에서 정규화(Normalization)와 표준화(Standardization)는 어떤 상황에서 각각 사용하나요?"
+  type: professor
+  answer: "Min-Max 정규화는 값을 [0,1] 범위로 조정하며, 이상치가 적고 범위가 명확한 데이터에 적합합니다. Z-score 표준화는 평균 0, 분산 1로 변환하며, 이상치에 더 강건하고 가우시안 분포를 가정하는 알고리즘(SVM, 로지스틱 회귀 등)에 적합합니다."
+  sources: ["goodfellow2016"]
+  difficulty: intermediate
+
+# 학생 질문
+- question: "왜 데이터를 train/validation/test로 세 개로 나누나요? 두 개면 안 되나요?"
+  type: student
+  answer: "train/test만 나누면 하이퍼파라미터 튜닝 시 test set에 과적합될 수 있습니다. validation set은 모델 선택/튜닝용이고, test set은 최종 평가 전용입니다. 이 분리가 없으면 '좋은 성능'이 실제 일반화 능력인지 test set 암기인지 구별할 수 없습니다."
+  sources: ["goodfellow2016"]
+  difficulty: basic
+
+- question: "AI라는 단어가 너무 광범위한데, 실무에서는 어떤 의미로 쓰이나요?"
+  type: student
+  answer: "실무에서 AI는 대부분 '머신러닝(특히 딥러닝) 기반의 자동화된 의사결정 시스템'을 의미합니다. 마케팅에서는 더 넓게 사용하지만, 기술적으로는 데이터로부터 학습하는 시스템을 가리킵니다. 1950년대의 규칙 기반 AI(expert system)는 현재 거의 사용하지 않습니다."
+  difficulty: basic
+
+- question: "로지스틱 회귀는 이름에 '회귀'가 있는데 왜 분류 알고리즘인가요?"
+  type: student
+  answer: "역사적으로 시그모이드 함수를 사용한 확률 추정 방법에서 이름이 유래했습니다. 로지스틱 회귀는 선형 회귀의 출력을 시그모이드 함수로 감싸서 0~1 사이의 확률값으로 변환합니다. 이 확률값을 임계값(보통 0.5)과 비교하여 클래스를 결정하므로 분류 문제에 사용됩니다."
+  sources: ["goodfellow2016"]
+  difficulty: basic
+
+- question: "교차 검증(Cross-Validation)은 실무에서도 항상 사용하나요?"
+  type: student
+  answer: "데이터가 충분히 많으면 단순 hold-out(train/val/test 분리)으로 충분합니다. K-fold 교차 검증은 데이터가 적을 때(수천~수만 건) 특히 유용합니다. 딥러닝처럼 학습 시간이 긴 모델에서는 비용 문제로 hold-out을 주로 사용합니다."
+  difficulty: intermediate
+
+- question: "결측치를 그냥 삭제하면 안 되나요? 왜 대치(imputation)를 하나요?"
+  type: student
+  answer: "데이터가 충분하고 결측이 랜덤하면 삭제해도 됩니다. 하지만 결측이 전체의 20%를 넘거나 특정 패턴이 있으면(예: 고소득자가 소득을 미기입) 삭제가 편향을 만듭니다. 대치는 정보 손실을 줄이면서 편향을 최소화합니다. 평균/중앙값 대치가 가장 간단하고, KNN이나 다중 대치(MICE)가 더 정교합니다."
+  difficulty: intermediate
+
+- question: "원-핫 인코딩을 하면 차원이 폭발적으로 늘어나는데 괜찮나요?"
+  type: student
+  answer: "카테고리가 많으면(예: 우편번호 수만 개) 원-핫 인코딩은 비실용적입니다. 이런 경우 타겟 인코딩, 빈도 인코딩, 또는 임베딩(딥러닝)을 사용합니다. 카테고리가 10-20개 이하이고 순서가 없는 경우에 원-핫 인코딩이 적합합니다."
+  difficulty: intermediate

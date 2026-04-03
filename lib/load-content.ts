@@ -1,0 +1,84 @@
+import fs from 'fs'
+import path from 'path'
+import yaml from 'js-yaml'
+
+const CONTENT_DIR = path.join(process.cwd(), 'content')
+
+export interface GlossaryEntry {
+  id: string
+  term: string
+  definition: string
+  weeks: number[]
+  related?: string[]
+  sources?: Array<{ id: string }>
+}
+
+export interface BibliographyEntry {
+  id: string
+  type: string
+  title: string
+  authors: string[]
+  year: number
+  url: string
+  accessed?: string
+}
+
+export interface QAEntry {
+  question: string
+  type: 'professor' | 'student'
+  answer: string
+  sources?: string[]
+  difficulty: 'basic' | 'intermediate' | 'advanced'
+}
+
+export interface CurriculumNode {
+  id: string
+  type: 'week' | 'topic'
+  label: string
+  subtitle?: string
+  week: number
+  slug?: string
+  required?: boolean
+}
+
+export interface CurriculumEdge {
+  source: string
+  target: string
+}
+
+export interface CurriculumGraph {
+  nodes: CurriculumNode[]
+  edges: CurriculumEdge[]
+}
+
+function loadYaml<T>(filename: string): T {
+  const filepath = path.join(CONTENT_DIR, filename)
+  const raw = fs.readFileSync(filepath, 'utf-8')
+  return yaml.load(raw) as T
+}
+
+function loadJson<T>(filename: string): T {
+  const filepath = path.join(CONTENT_DIR, filename)
+  const raw = fs.readFileSync(filepath, 'utf-8')
+  return JSON.parse(raw) as T
+}
+
+export function loadGlossary(): GlossaryEntry[] {
+  return loadYaml<GlossaryEntry[]>('glossary.yaml')
+}
+
+export function loadBibliography(): BibliographyEntry[] {
+  return loadYaml<BibliographyEntry[]>('bibliography.yaml')
+}
+
+export function loadQA(weekNum: number): QAEntry[] {
+  try {
+    return loadYaml<QAEntry[]>(`qa/week-${weekNum}.yaml`)
+  } catch {
+    return []
+  }
+}
+
+export function loadCurriculumGraph(): CurriculumGraph {
+  return loadJson<CurriculumGraph>('curriculum-graph.json')
+}
