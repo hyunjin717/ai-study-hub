@@ -2,8 +2,21 @@
 @plugin "@tailwindcss/typography";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fafafa;
+  --foreground: #18181b;
+  --accent: #2563eb;
+  --accent-light: #dbeafe;
+  --surface: #ffffff;
+  --surface-hover: #f4f4f5;
+  --border: #e4e4e7;
+  --muted: #71717a;
+  --success: #16a34a;
+  --week-1: #3b82f6;
+  --week-2: #8b5cf6;
+  --week-3: #ec4899;
+  --week-4: #f97316;
+  --week-5: #22c55e;
+  --week-6: #eab308;
 }
 
 @theme inline {
@@ -15,13 +28,105 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #09090b;
+    --foreground: #e4e4e7;
+    --accent: #3b82f6;
+    --accent-light: #1e3a5f;
+    --surface: #18181b;
+    --surface-hover: #27272a;
+    --border: #3f3f46;
+    --muted: #a1a1aa;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Prose improvements for topic pages */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-links: var(--accent);
+  font-size: 1.0625rem;
+  line-height: 1.8;
+}
+
+.prose h2 {
+  margin-top: 2.5em;
+  margin-bottom: 0.75em;
+  padding-bottom: 0.5em;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.5rem;
+}
+
+.prose h3 {
+  margin-top: 1.75em;
+  font-size: 1.25rem;
+}
+
+.prose table {
+  font-size: 0.9rem;
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.prose table th {
+  background: var(--surface-hover);
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 2px solid var(--border);
+}
+
+.prose table td {
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.prose table tr:hover td {
+  background: var(--surface-hover);
+}
+
+.prose pre {
+  background: #1e1e2e;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+
+.prose code:not(pre code) {
+  background: var(--surface-hover);
+  padding: 0.15em 0.4em;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+}
+
+.prose hr {
+  border-color: var(--border);
+  margin: 2.5em 0;
+}
+
+.prose strong {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
 }
