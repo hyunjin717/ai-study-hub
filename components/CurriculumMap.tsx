@@ -26,6 +26,9 @@ const WEEK_COLORS = [
   '#3b82f6', '#a855f7', '#ec4899', '#f97316', '#22c55e', '#eab308',
 ]
 
+const PRO_OPTIONS = { hideAttribution: true }
+const FIT_VIEW_OPTIONS = { padding: 0.2 }
+
 function buildNodes(graphNodes: CurriculumNode[], completed: string[], current: string | null): Node[] {
   const nodes: Node[] = []
   const weekXStart = 80
@@ -140,10 +143,10 @@ export function CurriculumMap({ graphNodes, graphEdges }: CurriculumMapProps) {
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitViewOptions={FIT_VIEW_OPTIONS}
         nodesDraggable={false}
         nodesConnectable={false}
-        proOptions={{ hideAttribution: true }}
+        proOptions={PRO_OPTIONS}
       >
         <Background color="#f0f0f0" gap={20} />
         <Controls showInteractive={false} />
