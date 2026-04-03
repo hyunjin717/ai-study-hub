@@ -19,26 +19,29 @@ export default async function TopicPage({ params }: Props) {
     notFound()
   }
 
+  // Find prev/next topics for navigation
+  const weekTopics = graph.nodes.filter((n) => n.type === 'topic' && n.week === week && n.slug)
+  const currentIndex = weekTopics.findIndex((t) => t.slug === slug)
+  const prevTopic = currentIndex > 0 ? weekTopics[currentIndex - 1] : null
+  const nextTopic = currentIndex < weekTopics.length - 1 ? weekTopics[currentIndex + 1] : null
+
   let Content: React.ComponentType
   try {
     Content = (await import(`@/content/weeks/week-${week}/${slug}.mdx`)).default
   } catch {
     return (
-      <div className="max-w-3xl mx-auto">
-        <div className="mb-4">
-          <Link href={`/week/${week}`} className="text-sm text-blue-500 hover:underline">
-            ← {week}주차로 돌아가기
-          </Link>
-        </div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-          {topic.label}
-        </h1>
-        <div className="p-6 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-          <p className="text-yellow-700 dark:text-yellow-300">
-            이 토픽의 콘텐츠가 아직 준비되지 않았습니다.
-          </p>
-          <p className="text-sm text-yellow-600 dark:text-yellow-400 mt-1">
-            곧 업데이트될 예정입니다.
+      <div>
+        <nav className="flex items-center gap-2 text-sm mb-6" style={{ color: 'var(--muted)' }}>
+          <Link href="/" className="hover:underline">홈</Link>
+          <span>/</span>
+          <Link href={`/week/${week}`} className="hover:underline">{week}주차</Link>
+          <span>/</span>
+          <span style={{ color: 'var(--foreground)' }}>{topic.label}</span>
+        </nav>
+        <h1 className="text-2xl font-bold mb-4">{topic.label}</h1>
+        <div className="p-6 rounded-xl border" style={{ background: 'color-mix(in srgb, var(--week-1) 8%, var(--surface))', borderColor: 'var(--border)' }}>
+          <p style={{ color: 'var(--muted)' }}>
+            이 토픽의 콘텐츠가 아직 준비되지 않았습니다. 곧 업데이트될 예정입니다.
           </p>
         </div>
       </div>
@@ -46,15 +49,60 @@ export default async function TopicPage({ params }: Props) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="mb-4">
-        <Link href={`/week/${week}`} className="text-sm text-blue-500 hover:underline">
-          ← {week}주차로 돌아가기
-        </Link>
+    <div>
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-sm mb-6" style={{ color: 'var(--muted)' }}>
+        <Link href="/" className="hover:underline">홈</Link>
+        <span>/</span>
+        <Link href={`/week/${week}`} className="hover:underline">{week}주차</Link>
+        <span>/</span>
+        <span style={{ color: 'var(--foreground)' }}>{topic.label}</span>
+      </nav>
+
+      {/* Topic badge */}
+      <div className="flex items-center gap-2 mb-2">
+        {topic.required && (
+          <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-light)', color: 'var(--accent)' }}>
+            필수
+          </span>
+        )}
+        <span className="text-xs" style={{ color: 'var(--muted)' }}>Week {week}</span>
       </div>
+
+      {/* Content */}
       <article className="prose prose-gray dark:prose-invert max-w-none">
         <Content />
       </article>
+
+      {/* Prev/Next navigation */}
+      <nav className="flex justify-between items-center mt-12 pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
+        {prevTopic ? (
+          <Link
+            href={`/week/${week}/${prevTopic.slug}`}
+            className="flex flex-col gap-1 text-sm group"
+          >
+            <span className="text-xs" style={{ color: 'var(--muted)' }}>← 이전</span>
+            <span className="font-medium group-hover:underline" style={{ color: 'var(--accent)' }}>{prevTopic.label}</span>
+          </Link>
+        ) : <div />}
+        {nextTopic ? (
+          <Link
+            href={`/week/${week}/${nextTopic.slug}`}
+            className="flex flex-col gap-1 text-sm text-right group"
+          >
+            <span className="text-xs" style={{ color: 'var(--muted)' }}>다음 →</span>
+            <span className="font-medium group-hover:underline" style={{ color: 'var(--accent)' }}>{nextTopic.label}</span>
+          </Link>
+        ) : (
+          <Link
+            href={`/week/${week}`}
+            className="flex flex-col gap-1 text-sm text-right group"
+          >
+            <span className="text-xs" style={{ color: 'var(--muted)' }}>완료 →</span>
+            <span className="font-medium group-hover:underline" style={{ color: 'var(--accent)' }}>{week}주차 개요</span>
+          </Link>
+        )}
+      </nav>
     </div>
   )
 }

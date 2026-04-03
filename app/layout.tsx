@@ -31,31 +31,50 @@ export default function RootLayout({
       lang="ko"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-gray-50 dark:bg-gray-950">
+      <body className="min-h-full flex flex-col" style={{ background: 'var(--background)', color: 'var(--foreground)' }}>
         {/* Header */}
-        <header className="sticky top-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-          <div className="flex items-center h-14 px-4">
-            <a href="/" className="font-bold text-lg text-gray-900 dark:text-white">
+        <header className="sticky top-0 z-40 backdrop-blur-md border-b" style={{ background: 'color-mix(in srgb, var(--surface) 85%, transparent)', borderColor: 'var(--border)' }}>
+          <div className="flex items-center h-14 px-5 max-w-screen-2xl mx-auto">
+            <a href="/" className="font-bold text-lg tracking-tight" style={{ color: 'var(--foreground)' }}>
               AI Study Hub
             </a>
-            <span className="ml-3 text-xs text-gray-400 hidden sm:inline">시즌 1 · 6주 커리큘럼</span>
-            <nav className="ml-auto flex gap-4 text-sm">
-              <a href="/" className="text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white">지도</a>
-              <a href="/glossary" className="text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white">용어집</a>
+            <span className="ml-3 text-xs hidden sm:inline" style={{ color: 'var(--muted)' }}>
+              시즌 1 · 6주 커리큘럼
+            </span>
+            <nav className="ml-auto flex gap-1 text-sm">
+              <a
+                href="/"
+                className="px-3 py-1.5 rounded-md transition-colors font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                style={{ color: 'var(--muted)' }}
+              >
+                지도
+              </a>
+              <a
+                href="/glossary"
+                className="px-3 py-1.5 rounded-md transition-colors font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                style={{ color: 'var(--muted)' }}
+              >
+                용어집
+              </a>
             </nav>
           </div>
         </header>
 
         {/* Main with sidebar */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 overflow-hidden max-w-screen-2xl mx-auto w-full">
           {/* Sidebar */}
-          <aside className="hidden lg:block w-60 border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-y-auto">
+          <aside
+            className="hidden lg:block w-64 border-r overflow-y-auto shrink-0"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
             <SvgMiniMap nodes={graph.nodes} />
           </aside>
 
           {/* Content */}
-          <main className="flex-1 overflow-y-auto p-6">
-            {children}
+          <main className="flex-1 overflow-y-auto">
+            <div className="px-6 py-8 lg:px-10 max-w-4xl">
+              {children}
+            </div>
           </main>
         </div>
       </body>
