@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 
 interface TermProps {
   id: string
@@ -17,17 +17,43 @@ interface TermProps {
 export function Term({ id, children, glossary = [] }: TermProps) {
   const [show, setShow] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
+  const tooltipRef = useRef<HTMLSpanElement>(null)
+  const [tooltipStyle, setTooltipStyle] = useState<React.CSSProperties>({})
 
   const entry = glossary.find((g) => g.id === id)
 
+  useEffect(() => {
+    if (show && ref.current && tooltipRef.current) {
+      const triggerRect = ref.current.getBoundingClientRect()
+      const tooltipWidth = 288 // w-72 = 18rem = 288px
+      const viewportWidth = window.innerWidth
+
+      // Default: center above the term
+      let left = triggerRect.left + triggerRect.width / 2 - tooltipWidth / 2
+
+      // Clamp to viewport edges with 8px padding
+      if (left < 8) left = 8
+      if (left + tooltipWidth > viewportWidth - 8) left = viewportWidth - tooltipWidth - 8
+
+      setTooltipStyle({
+        position: 'fixed',
+        top: triggerRect.top - 8,
+        left,
+        width: tooltipWidth,
+        transform: 'translateY(-100%)',
+      })
+    }
+  }, [show])
+
   return (
-    <span className="relative inline-block">
+    <span className="relative inline">
       <span
         ref={ref}
         tabIndex={0}
         role="button"
         aria-describedby={show && entry ? `term-tooltip-${id}` : undefined}
-        className="border-b border-dashed border-blue-400 cursor-help text-blue-700 dark:text-blue-300"
+        className="border-b border-dashed cursor-help"
+        style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
         onFocus={() => setShow(true)}
@@ -36,18 +62,36 @@ export function Term({ id, children, glossary = [] }: TermProps) {
         {children}
       </span>
       {show && entry && (
-        <span id={`term-tooltip-${id}`} role="tooltip" className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg text-sm">
-          <span className="font-semibold block mb-1">{entry.term}</span>
-          <span className="text-gray-600 dark:text-gray-300 block mb-1">{entry.definition}</span>
+        <span
+          ref={tooltipRef}
+          id={`term-tooltip-${id}`}
+          role="tooltip"
+          className="z-[100] p-3 rounded-xl shadow-xl text-sm pointer-events-none"
+          style={{
+            ...tooltipStyle,
+            background: 'var(--surface)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <span className="font-semibold block mb-1" style={{ color: 'var(--foreground)' }}>{entry.term}</span>
+          <span className="block mb-1.5 leading-relaxed" style={{ color: 'var(--muted)' }}>{entry.definition}</span>
           {entry.weeks.length > 0 && (
-            <span className="text-xs text-gray-400">
-              {entry.weeks.map((w) => `${w}주차`).join(', ')}에서 사용
+            <span className="text-xs" style={{ color: 'var(--accent)' }}>
+              {entry.weeks.map((w) => `${w}주차`).join(' · ')}
             </span>
           )}
         </span>
       )}
       {show && !entry && (
-        <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 p-2 bg-red-50 dark:bg-red-900 border border-red-200 rounded text-xs text-red-600">
+        <span
+          className="z-[100] p-2 rounded-lg text-xs pointer-events-none"
+          style={{
+            ...tooltipStyle,
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#dc2626',
+          }}
+        >
           용어 &quot;{id}&quot; 를 찾을 수 없습니다
         </span>
       )}
