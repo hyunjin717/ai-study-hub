@@ -57,7 +57,7 @@ export function SvgMiniMap({ nodes }: SvgMiniMapProps) {
               )}
             </Link>
             <div className="ml-4 mt-1 space-y-0.5">
-              {weekTopics.map((topic) => {
+              {weekTopics.filter((t) => t.slug).map((topic) => {
                 const isActive = pathname === `/week/${topic.week}/${topic.slug}`
                 const isDone = completed.includes(topic.id)
                 return (
