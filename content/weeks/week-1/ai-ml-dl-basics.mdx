@@ -130,21 +130,7 @@ f* ≈ argmin_f  (1/n) SUM_i=1..n  L(f(x_i), y_i)
 | 회귀(Regression) | 연속 수치 | MSE, MAE | 주택 가격 예측(Zillow), 주가 예측 |
 | 구조화 예측 | 시퀀스/그래프 | Task-specific | 기계 번역, 개체명 인식(NER) |
 
-```
-[분류 예시]
-학습 데이터:  (이메일 텍스트, "스팸") (이메일 텍스트, "정상") ...
-                 ↓
-             모델 학습 (Logistic Regression, SVM, Neural Net...)
-                 ↓
-새로운 이메일 → 모델 → P(스팸) = 0.92 → "스팸" (예측)
-
-[회귀 예시]
-학습 데이터:  (면적, 방수, 위치 → 3억) (면적, 방수, 위치 → 5억) ...
-                 ↓
-             모델 학습 (Linear Regression, XGBoost...)
-                 ↓
-새 매물 정보 → 모델 → 4.2억 (예측)
-```
+![지도학습의 두 가지 과제: 분류와 회귀](/diagrams/week-1/supervised-learning-flow.png)
 
 > **교수님이 물어볼 포인트:** "분류와 회귀의 본질적 차이는?"
 > — 출력 공간의 차이입니다. 분류는 이산(discrete) 공간, 회귀는 연속(continuous) 공간입니다.
