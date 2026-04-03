@@ -18,11 +18,14 @@
     "@types/js-yaml": "^4.0.9",
     "@types/mdx": "^2.0.13",
     "js-yaml": "^4.1.1",
+    "katex": "^0.16.44",
     "next": "16.2.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "reactflow": "^11.11.4",
-    "remark-gfm": "^4.0.1"
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
