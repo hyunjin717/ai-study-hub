@@ -72,7 +72,7 @@ export function SvgMiniMap({ nodes, domains }: SvgMiniMapProps) {
                   <Link
                     key={topic.id}
                     href={`/week/${topic.week}/${topic.slug}`}
-                    className="flex items-center gap-1.5 text-[13px] py-1.5 px-2 rounded-md transition-colors min-h-[36px]"
+                    className="flex items-center gap-1.5 text-[13px] py-2 px-2 rounded-md transition-colors min-h-[44px]"
                     style={{
                       background: isActive ? 'var(--accent-light)' : 'transparent',
                       color: isActive ? domain.color : isDone ? 'var(--success)' : 'var(--muted)',
