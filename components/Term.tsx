@@ -24,14 +24,19 @@ export function Term({ id, children, glossary = [] }: TermProps) {
     <span className="relative inline-block">
       <span
         ref={ref}
+        tabIndex={0}
+        role="button"
+        aria-describedby={show && entry ? `term-tooltip-${id}` : undefined}
         className="border-b border-dashed border-blue-400 cursor-help text-blue-700 dark:text-blue-300"
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
+        onFocus={() => setShow(true)}
+        onBlur={() => setShow(false)}
       >
         {children}
       </span>
       {show && entry && (
-        <span className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg text-sm">
+        <span id={`term-tooltip-${id}`} role="tooltip" className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-72 p-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg text-sm">
           <span className="font-semibold block mb-1">{entry.term}</span>
           <span className="text-gray-600 dark:text-gray-300 block mb-1">{entry.definition}</span>
           {entry.weeks.length > 0 && (
