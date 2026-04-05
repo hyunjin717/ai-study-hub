@@ -53,16 +53,14 @@
 
 수식으로 표현하면, 학습이란 다음의 최적화 문제입니다:
 
-```
-θ* = argmin_θ  L(f(X; θ), Y)
+$$
+\boldsymbol{\theta}^* = \arg\min_{\boldsymbol{\theta}} \; \mathcal{L}\bigl(f(\mathbf{X};\boldsymbol{\theta}),\, \mathbf{Y}\bigr)
+$$
 
-여기서:
-  f(·; θ) : 파라미터 θ를 가진 모델
-  X       : 입력 데이터
-  Y       : 정답 레이블 (지도학습의 경우)
-  L(·)    : 손실 함수 (예: MSE, Cross-Entropy)
-  θ*      : 최적 파라미터
-```
+- $f(\cdot;\boldsymbol{\theta})$ : 파라미터 $\boldsymbol{\theta}$를 가진 모델
+- $\mathbf{X}$ : 입력 데이터, $\mathbf{Y}$ : 정답 레이블 (지도학습의 경우)
+- $\mathcal{L}(\cdot)$ : 손실 함수 (예: MSE, Cross-Entropy)
+- $\boldsymbol{\theta}^*$ : 최적 파라미터
 
 <Term id="dl">딥러닝</Term>은 머신러닝의 하위 분야로, 여러 층의 신경망(Deep Neural Network)을
 사용하여 원시 데이터에서 고수준 특징(feature)을 자동으로 추출합니다. <Cite id="goodfellow2016" />
@@ -101,25 +99,20 @@
 
 ### 수학적 정의
 
-주어진 학습 데이터에서 입력과 정답의 매핑 함수를 학습합니다.
+주어진 학습 데이터 $\mathcal{D} = \{(x_1, y_1), (x_2, y_2), \ldots, (x_n, y_n)\}$ 에서 매핑 함수 $f: X \to Y$를 학습합니다.
 
-```
-D = {(x_1, y_1), (x_2, y_2), ..., (x_n, y_n)}  →  f: X → Y 학습
-```
+$$
+f^*(x) = \arg\min_{f} \; \mathbb{E}_{(x,y) \sim P(X,Y)} \bigl[\mathcal{L}(f(x),\, y)\bigr]
+$$
 
-```
-목표: f*(x) = argmin_f  E_{(x,y)~P(X,Y)} [L(f(x), y)]
-
-  - P(X,Y) : 데이터의 결합 분포 (joint distribution)
-  - L(·)   : 손실 함수
-  - E[·]   : 기댓값
-```
+- $P(X,Y)$ : 데이터의 결합 분포 (joint distribution)
+- $\mathcal{L}(\cdot)$ : 손실 함수, $\mathbb{E}[\cdot]$ : 기댓값
 
 실제로는 유한한 샘플로 기댓값을 근사합니다 (경험적 위험 최소화, ERM):
 
-```
-f* ≈ argmin_f  (1/n) SUM_i=1..n  L(f(x_i), y_i)
-```
+$$
+f^* \approx \arg\min_{f} \; \frac{1}{n} \sum_{i=1}^{n} \mathcal{L}\bigl(f(x_i),\, y_i\bigr)
+$$
 <Cite id="hastie2009" />
 
 ### 주요 과제 유형
@@ -150,21 +143,19 @@ f* ≈ argmin_f  (1/n) SUM_i=1..n  L(f(x_i), y_i)
 
 ### 수학적 정의
 
-레이블 없는 데이터만 주어진 상태에서 데이터의 분포 P(X)를 학습합니다.
+레이블 없는 데이터 $\mathcal{D} = \{x_1, x_2, \ldots, x_n\}$ 만 주어진 상태에서 데이터의 분포 $P(X)$를 학습합니다.
 
-```
-D = {x_1, x_2, ..., x_n}  (레이블 없음)
-```
+**군집화 (K-Means 목적함수):** 데이터를 $K$개 그룹 $\{C_1, \ldots, C_K\}$으로 분할
 
-```
-목표: P(X)의 구조 발견
+$$
+\arg\min \sum_{k=1}^{K} \sum_{x \in C_k} \| x - \mu_k \|^2
+$$
 
-  - 군집화: 데이터를 K개 그룹 {C_1, ..., C_K}으로 분할
-    → argmin SUM_k SUM_{x in C_k} ||x - mu_k||^2  (K-Means 목적함수)
+**차원 축소 (PCA):** 고차원 데이터 $x \in \mathbb{R}^d$를 저차원 표현 $z \in \mathbb{R}^p$ ($p \ll d$)으로 매핑
 
-  - 차원 축소: 고차원 데이터 x ∈ ℝᵈ → 저차원 표현 z ∈ ℝᵖ  (p ≪ d)
-    → PCA: z = W^T x  (W는 공분산 행렬의 상위 p개 고유벡터)
-```
+$$
+z = \mathbf{W}^\top x \quad (\mathbf{W}\text{는 공분산 행렬의 상위 } p\text{개 고유벡터})
+$$
 <Cite id="bishop2006" />
 
 ### 주요 과제 유형
@@ -208,19 +199,19 @@ D = {x_1, x_2, ..., x_n}  (레이블 없음)
 
 강화학습은 MDP(Markov Decision Process)로 형식화됩니다:
 
-```
-MDP = (S, A, P, R, γ)
+$$
+\text{MDP} = (\mathcal{S},\; \mathcal{A},\; P,\; R,\; \gamma)
+$$
 
-  S : 상태 공간 (State space)
-  A : 행동 공간 (Action space)
-  P : 전이 확률 P(s'|s, a) — 상태 s에서 행동 a를 했을 때 s'로 갈 확률
-  R : 보상 함수 R(s, a) — 즉각적 보상
-  γ : 할인 인자 (0 ≤ γ ≤ 1) — 미래 보상의 현재 가치
+- $\mathcal{S}$ : 상태 공간, $\mathcal{A}$ : 행동 공간
+- $P(s'|s, a)$ : 전이 확률, $R(s, a)$ : 즉각적 보상
+- $\gamma \in [0, 1]$ : 할인 인자 (미래 보상의 현재 가치)
 
-목표: 누적 보상(Return)을 최대화하는 최적 정책 π* 학습
+목표는 누적 보상(Return)을 최대화하는 최적 정책 $\pi^*$를 학습하는 것입니다:
 
-  pi* = argmax_pi  E_pi [SUM_t=0..inf  gamma^t * R(s_t, a_t)]
-```
+$$
+\pi^* = \arg\max_{\pi} \; \mathbb{E}_{\pi} \left[ \sum_{t=0}^{\infty} \gamma^t \, R(s_t, a_t) \right]
+$$
 
 ![강화학습 Agent-Environment 상호작용 루프](/diagrams/week-1/reinforcement-learning-loop.png)
 
