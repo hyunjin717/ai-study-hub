@@ -23,6 +23,17 @@ import path from "path";
 import yaml from "js-yaml";
 import { execSync } from "child_process";
 
+// Load .env file
+const envPath = path.join(process.cwd(), ".env");
+if (fs.existsSync(envPath)) {
+  for (const line of fs.readFileSync(envPath, "utf-8").split("\n")) {
+    const match = line.match(/^([^#=]+)=(.*)$/);
+    if (match && !process.env[match[1].trim()]) {
+      process.env[match[1].trim()] = match[2].trim();
+    }
+  }
+}
+
 // ============================================================
 // Config
 // ============================================================
@@ -448,31 +459,25 @@ async function step4_images(topic: TopicDef): Promise<void> {
     log("Step 4", `Generating ${i + 1}/${matches.length}: ${filename}`);
 
     try {
-      const geminiPrompt = `Create a clean, educational diagram for an AI/ML study guide.
+      const geminiPrompt = `다음 교육용 다이어그램을 생성해주세요: ${description}
 
-DESCRIPTION: ${description}
-
-STYLE REQUIREMENTS:
-- Clean white background
-- Modern flat design, no 3D effects
-- Korean and English labels (Korean primary, English in parentheses)
-- Sans-serif font
-- Landscape orientation
-- Textbook quality — clear, readable, professional
-- Use blue/purple color scheme for primary elements
-- Use red/orange for highlights or warnings
-- Include relevant mathematical notation where appropriate`;
+스타일 요구사항:
+- 깔끔한 밝은 배경, 모던 플랫 디자인
+- 설명 텍스트는 한국어, 핵심 기술 용어(Loss, Sigmoid, ReLU, Adam, Epoch 등)는 영어 원문 유지
+- 수식은 수학 표기법으로 (분수, 편미분 기호 등)
+- y축 레이블은 세로로 쓰지 않고 그래프 옆에 가로로 표기
+- 교과서 수준의 전문적이고 읽기 쉬운 다이어그램
+- 파란/보라 계열 기본 색상, 빨간/주황 강조 색상`;
 
       const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-image-preview:generateContent?key=${API_KEY}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ parts: [{ text: geminiPrompt }] }],
             generationConfig: {
-              responseModalities: ["image", "text"],
-              responseMimeType: "image/png",
+              responseModalities: ["TEXT", "IMAGE"],
             },
           }),
         }

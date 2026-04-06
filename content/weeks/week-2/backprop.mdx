@@ -34,7 +34,7 @@ $$
 
 여기서 $f$는 활성화 함수이다. 2주차 다음 토픽(활성화·손실 함수)에서 자세히 다루지만, 지금은 "뉴런의 출력을 결정하는 문지기"라고 이해하면 된다.
 
-{/* IMAGE: 3층 신경망의 순전파 과정: 입력 x → 가중합 z₁ → 활성화 a₁ → 가중합 z₂ → 활성화 a₂ → 출력 ŷ. 각 단계의 수식을 화살표 위에 표시. */}
+![3층 신경망의 순전파 과정: 입력 x → 가중합 z₁ → 활성화 a₁ → 가중합 z₂ → 활성화 a₂ → 출력 ŷ. 각 단계의 수식을 화살표 위](/diagrams/week-2/backprop-2.png)
 
 ### 핵심: 순전파는 합성함수다
 
@@ -89,7 +89,7 @@ $$
 이것이 가능한 비밀은 **연쇄 법칙(Chain Rule)**에 있다.
 <Cite id="rumelhart1986" />
 
-{/* IMAGE: Credit Assignment 시각화: 3층 신경망에서 출력 오차가 각 층의 가중치에 어떻게 분배되는지. 화살표 굵기로 기여도 표현. */}
+![Credit Assignment 시각화: 3층 신경망에서 출력 오차가 각 층의 가중치에 어떻게 분배되는지. 화살표 굵기로 기여도 표현.](/diagrams/week-2/backprop-3.png)
 
 ---
 
@@ -123,7 +123,7 @@ $$
 - **순전파**: 왼쪽에서 오른쪽으로 — 각 노드가 입력을 받아 출력을 계산
 - **역전파**: 오른쪽에서 왼쪽으로 — 각 노드가 "자기 노드를 통과하면서 기울기가 얼마나 변하는지"(로컬 기울기)를 계산하고, 이전 노드로 전달
 
-{/* IMAGE: 간단한 2층 네트워크의 계산 그래프. 순전파(파란 화살표)와 역전파(빨간 화살표)를 함께 표시. 각 노드에서의 로컬 기울기와 곱셈 과정을 구체적 숫자로 보여줌. 예: x=2, w=3일 때 z=6, 역전파 시 dL/dw=2. */}
+![간단한 2층 네트워크의 계산 그래프. 순전파(파란 화살표)와 역전파(빨간 화살표)를 함께 표시. 각 노드에서의 로컬 기울기와 곱셈 과정을 구체적](/diagrams/week-2/backprop-4.png)
 
 ### 구체적 예제: 단일 뉴런의 역전파
 
@@ -184,7 +184,7 @@ PyTorch에서 `loss.backward()`를 호출하면, 프레임워크가 순전파 �
 
 <Cite id="rumelhart1986" />
 
-{/* IMAGE: 역전파 발명의 타임라인: Linnainmaa(1970) 자동 미분 → Werbos(1974/1982) 신경망 적용 → Rumelhart·Hinton·Williams(1986) Nature 대중화 → PyTorch autograd(2016) 자동화 */}
+![역전파 발명의 타임라인: Linnainmaa(1970) 자동 미분 → Werbos(1974/1982) 신경망 적용 → Rumelhart·Hint](/diagrams/week-2/backprop-5.png)
 
 ---
 
@@ -232,7 +232,7 @@ $$
 
 Batch의 안정성과 SGD의 속도를 결합한 것으로, **2026년 현재도 사실상 모든 딥러닝 학습의 표준**이다.
 
-{/* IMAGE: 3가지 경사하강법의 수렴 경로 비교. 2D 등고선 위에 Batch GD(매끄러운 직선), SGD(심한 지그재그), Mini-batch(약간의 지그재그이지만 방향은 맞음)를 다른 색으로 표시. */}
+![3가지 경사하강법의 수렴 경로 비교. 2D 등고선 위에 Batch GD(매끄러운 직선), SGD(심한 지그재그), Mini-batch(약간의 지](/diagrams/week-2/backprop-6.png)
 
 ### SGD의 또 다른 문제: 모든 가중치에 같은 보폭
 
@@ -285,7 +285,7 @@ Adam은 계산 효율적이고, 메모리를 적게 쓰며, <Term id="hyperparam
 
 <Cite id="kingma2014adam" />
 
-{/* IMAGE: 옵티마이저 진화 계보도: SGD → +Momentum → Adagrad → RMSprop → Adam. 각 단계에서 해결한 문제를 한 줄로 표시. */}
+![옵티마이저 진화 계보도: SGD → +Momentum → Adagrad → RMSprop → Adam. 각 단계에서 해결한 문제를 한 줄로 표시](/diagrams/week-2/backprop-7.png)
 
 ---
 
@@ -309,7 +309,7 @@ $$
 
 반대로, 미분값이 1보다 크면 기울기가 기하급수적으로 커진다. 가중치가 급격히 변하여 학습이 발산하고, 결국 NaN(숫자가 아님)이 나온다. RNN에서 특히 심각한 문제이다 (5주차에서 다룸).
 
-{/* IMAGE: 5층 신경망에서 역전파 시 기울기 크기 변화. 막대그래프로 각 층의 기울기 크기 비교. Sigmoid 사용 시(급격히 감소) vs ReLU 사용 시(안정적). */}
+![5층 신경망에서 역전파 시 기울기 크기 변화. 막대그래프로 각 층의 기울기 크기 비교. Sigmoid 사용 시(급격히 감소) vs ReLU 사용](/diagrams/week-2/backprop-8.png)
 
 ### 해결책들
 
@@ -338,7 +338,7 @@ Residual Connection은 4주차(ResNet)에서 깊이 다룬다.
 
 **Warmup + Cosine Annealing**이 현재 사실상 표준이다. GPT, LLaMA 등 대부분의 대규모 언어 모델이 이 조합을 사용한다.
 
-{/* IMAGE: 학습률 스케줄 비교 그래프: 상수 학습률(수평선) vs Step Decay(계단) vs Cosine Annealing(코사인 곡선) vs Warmup+Cosine(초반 상승 후 코사인 감소). x축 에폭, y축 학습률. */}
+![학습률 스케줄 비교 그래프: 상수 학습률(수평선) vs Step Decay(계단) vs Cosine Annealing(코사인 곡선) vs War](/diagrams/week-2/backprop-9.png)
 
 ### 역전파의 대안 연구
 
