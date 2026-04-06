@@ -10,7 +10,8 @@
     "gen:slides": "bash scripts/gen-slides.sh",
     "validate": "npx tsx scripts/validate-terms.ts",
     "generate": "npx tsx scripts/generate-content.ts",
-    "check-quality": "npx tsx scripts/check-content-quality.ts"
+    "check-quality": "npx tsx scripts/check-content-quality.ts",
+    "generate-questions": "npx tsx scripts/generate-questions.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.82.0",
