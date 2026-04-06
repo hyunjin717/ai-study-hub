@@ -51,6 +51,13 @@ export default function RootLayout({
                 지도
               </a>
               <a
+                href="/questions"
+                className="px-3 py-1.5 rounded-md transition-colors font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                style={{ color: 'var(--muted)' }}
+              >
+                예상 질문
+              </a>
+              <a
                 href="/glossary"
                 className="px-3 py-1.5 rounded-md transition-colors font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 style={{ color: 'var(--muted)' }}
