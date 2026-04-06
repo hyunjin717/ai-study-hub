@@ -99,3 +99,31 @@ export function loadQA(weekNum: number): QAEntry[] {
 export function loadCurriculumGraph(): CurriculumGraph {
   return loadJson<CurriculumGraph>('curriculum-graph.json')
 }
+
+export interface SlideMetadataRaw {
+  topic: string
+  title: string
+  week?: number
+  generatedAt?: string
+  sections: Array<{
+    id: string
+    heading: string
+    type: string
+    mdxHeading: string
+    speakerNote: string
+    image?: { source: string; path?: string; prompt?: string }
+  }>
+  connections?: {
+    keywords: string[]
+    nextWeek?: { week: number; topics: string[]; bridge: string }
+  }
+  qa?: Array<{ question: string; answer: string; difficulty: string }>
+}
+
+export function loadSlideMetadata(weekNum: number): SlideMetadataRaw | null {
+  try {
+    return loadJson<SlideMetadataRaw>(`slides/week-${weekNum}.json`)
+  } catch {
+    return null
+  }
+}

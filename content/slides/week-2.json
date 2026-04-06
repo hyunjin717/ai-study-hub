@@ -1,0 +1,146 @@
+{
+  "topic": "week-2",
+  "title": "2주차: 신경망 구조 & 학습 원리",
+  "week": 2,
+  "generatedAt": "2026-04-06T16:00:00Z",
+  "sections": [
+    {
+      "id": "w2-title",
+      "heading": "2주차: 신경망 구조 & 학습 원리",
+      "type": "summary",
+      "mdxHeading": "",
+      "speakerNote": "이번 주 핵심 질문: 신경망은 어떻게 비선형성을 가지는가? 1주차의 선형 모델 한계에서 출발해서, 퍼셉트론 → MLP → 역전파 → 과적합 방지까지 한 흐름으로 이어집니다."
+    },
+    {
+      "id": "w2-neuron",
+      "heading": "퍼셉트론: 로지스틱 회귀 = 뉴런 1개",
+      "type": "concept",
+      "mdxHeading": "## 퍼셉트론 (Perceptron): 최초의 학습하는 기계",
+      "speakerNote": "입력의 가중합 + 활성화 함수. 1주차에서 배운 로지스틱 회귀와 구조적으로 동일합니다. 하지만 단일 퍼셉트론은 XOR 같은 비선형 문제를 풀 수 없습니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/nn-structure-10.png"
+      }
+    },
+    {
+      "id": "w2-mlp",
+      "heading": "다층 퍼셉트론(MLP): 은닉층으로 비선형성 획득",
+      "type": "diagram",
+      "mdxHeading": "## 다층 퍼셉트론 (MLP): 직선에서 곡선으로",
+      "speakerNote": "은닉층을 추가하면 비선형 결정 경계를 만들 수 있습니다. 보편 근사 정리: 은닉층 하나 + 충분한 뉴런이면 어떤 함수든 근사 가능. 하지만 실제로는 깊은 네트워크가 더 효율적입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/nn-structure-13.png"
+      }
+    },
+    {
+      "id": "w2-forward-backward",
+      "heading": "순전파 → 손실 계산 → 역전파",
+      "type": "concept",
+      "mdxHeading": "## 역전파의 핵심 아이디어: 오차를 거꾸로 전파하기",
+      "speakerNote": "순전파로 예측 → 손실 함수로 오차 측정 → 연쇄 법칙으로 각 가중치의 기울기 계산 → 가중치 업데이트. 이 사이클을 반복하는 것이 학습입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/backprop-3.png"
+      }
+    },
+    {
+      "id": "w2-chain-rule",
+      "heading": "연쇄 법칙: 역전파의 수학",
+      "type": "diagram",
+      "mdxHeading": "## 연쇄 법칙과 계산 그래프: 역전파의 수학적 원리",
+      "speakerNote": "dL/dw = dL/dy × dy/dz × dz/dw. 각 노드에서 로컬 기울기를 곱해나갑니다. 경사하강법의 진화: SGD → Mini-batch → Adam. Adam이 현재 표준 옵티마이저입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/backprop-4.png"
+      }
+    },
+    {
+      "id": "w2-activation",
+      "heading": "활성화 함수: Sigmoid → ReLU",
+      "type": "concept",
+      "mdxHeading": "## Part 1: 활성화 함수 (Activation Function)",
+      "speakerNote": "활성화 함수가 없으면 층을 아무리 쌓아도 하나의 선형 변환입니다. Sigmoid는 기울기 소실 문제가 있어서 현재는 ReLU가 표준. 출력층은 문제에 맞게: 이진→Sigmoid, 다중→Softmax.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/activation-loss-3.png"
+      }
+    },
+    {
+      "id": "w2-loss",
+      "heading": "손실 함수: MSE vs Cross-Entropy",
+      "type": "concept",
+      "mdxHeading": "## Part 2: 손실 함수 (Loss Function)",
+      "speakerNote": "회귀는 MSE, 분류는 Cross-Entropy. 출력 활성화와 손실 함수는 쌍으로 결정됩니다. 이진분류=Sigmoid+BCE, 다중분류=Softmax+CCE, 회귀=None+MSE."
+    },
+    {
+      "id": "w2-overfitting",
+      "heading": "과적합: Bias-Variance Tradeoff",
+      "type": "concept",
+      "mdxHeading": "## 과적합 vs 과소적합: Bias-Variance Tradeoff",
+      "speakerNote": "편향 높으면 과소적합(너무 단순), 분산 높으면 과적합(너무 복잡). 학습 손실은 감소하는데 검증 손실이 증가하면 과적합의 시작입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/overfitting-15.png"
+      }
+    },
+    {
+      "id": "w2-regularization",
+      "heading": "Dropout · Batch Norm · Early Stopping",
+      "type": "concept",
+      "mdxHeading": "## Dropout: 뉴런을 랜덤하게 끄기",
+      "speakerNote": "Dropout: 학습 시 뉴런을 랜덤 비활성화하여 특정 뉴런 의존 방지. Batch Norm: 각 층 출력을 정규화하여 학습 안정화. Early Stopping: 검증 손실 증가 시 학습 중단. 가장 실용적.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/overfitting-16.png"
+      }
+    },
+    {
+      "id": "w2-optional-representation",
+      "heading": "[선택] 표현 공간 · 차원의 저주 · Manifold",
+      "type": "concept",
+      "mdxHeading": "## 은닉층에서 실제로 무슨 일이 벌어지는가",
+      "speakerNote": "각 은닉층은 입력 공간을 새로운 표현 공간으로 변환합니다. 차원이 높아지면 데이터가 희소해지는 '차원의 저주'. Manifold 가설: 고차원 데이터는 실제로 저차원 곡면 위에 존재합니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/representation-space-10.png"
+      }
+    },
+    {
+      "id": "w2-optional-regularization",
+      "heading": "[선택] L1/L2 정규화 · 옵티마이저 비교",
+      "type": "concept",
+      "mdxHeading": "## 경사하강법의 진화: Batch → SGD → Mini-batch → Adam",
+      "speakerNote": "L2는 가중치를 작게(Ridge), L1은 가중치를 0으로(Lasso, 특성 선택 효과). 옵티마이저: SGD → Momentum → RMSProp → Adam. Adam이 모멘텀+적응 학습률로 가장 범용적입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-2/regularization-optimizers-2.png"
+      }
+    }
+  ],
+  "connections": {
+    "keywords": ["역전파", "활성화 함수", "과적합"],
+    "nextWeek": {
+      "week": 3,
+      "topics": ["cnn-basics", "image-data"],
+      "bridge": "신경망의 기본 구조를 이해했으니, 3주차에서는 이미지에 특화된 CNN 구조를 배웁니다. Convolution이 공간적 구조를 어떻게 활용하는지가 핵심입니다"
+    }
+  },
+  "qa": [
+    {
+      "question": "신경망은 어떻게 비선형성을 가지는가?",
+      "answer": "활성화 함수가 각 층에 비선형 변환을 적용. 없으면 층을 쌓아도 하나의 선형 변환으로 축소",
+      "difficulty": "advanced"
+    },
+    {
+      "question": "역전파에서 연쇄 법칙이 왜 필요한가요?",
+      "answer": "신경망은 합성함수. 출력 손실에 대한 각 가중치 기울기를 구하려면 중간 변수를 거쳐야 하고, 연쇄 법칙이 이 경로를 따라 효율적으로 전파",
+      "difficulty": "intermediate"
+    },
+    {
+      "question": "Dropout은 왜 학습 시에만 적용하나요?",
+      "answer": "학습 시 뉴런 랜덤 비활성화로 일반화. 추론 시에는 모든 뉴런 사용하되 가중치에 dropout 확률을 곱해 스케일 조정",
+      "difficulty": "intermediate"
+    }
+  ]
+}

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "gen:slides": "bash scripts/gen-slides.sh",
+    "gen:slide-meta": "npx tsx scripts/gen-slide-meta.ts",
+    "gen:slide-images": "npx tsx scripts/gen-slide-images.ts",
     "validate": "npx tsx scripts/validate-terms.ts",
     "generate": "npx tsx scripts/generate-content.ts",
     "check-quality": "npx tsx scripts/check-content-quality.ts",
@@ -40,7 +41,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
-    "reveal-md": "^6.1.2",
+    "zod": "^3.23.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^3.2.4"

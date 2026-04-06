@@ -1,0 +1,139 @@
+{
+  "topic": "week-1",
+  "title": "1주차: AI / ML / DL 기초",
+  "week": 1,
+  "generatedAt": "2026-04-06T16:00:00Z",
+  "sections": [
+    {
+      "id": "w1-title",
+      "heading": "1주차: AI / ML / DL 기초",
+      "type": "summary",
+      "mdxHeading": "",
+      "speakerNote": "이번 주에는 AI, ML, DL의 관계를 잡고, 실제로 모델이 데이터에서 학습하는 과정을 처음부터 끝까지 훑습니다. 선형 회귀부터 데이터 분할까지 한 흐름으로 이어집니다."
+    },
+    {
+      "id": "w1-ai-ml-dl",
+      "heading": "AI ⊃ ML ⊃ DL 개념 차이",
+      "type": "concept",
+      "mdxHeading": "## AI ⊃ ML ⊃ DL: 포함 관계",
+      "speakerNote": "AI가 가장 넓은 범위, 그 안에 ML, 그 안에 DL. DL은 표현 학습이 핵심 차이점입니다. 데이터가 많을수록 DL이 전통 ML을 압도합니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/ai-ml-dl-concentric.png"
+      }
+    },
+    {
+      "id": "w1-paradigms",
+      "heading": "학습 패러다임: 지도 · 비지도 · 강화학습",
+      "type": "concept",
+      "mdxHeading": "## 학습 패러다임: 기계는 어떻게 배우는가?",
+      "speakerNote": "정답 레이블 유무가 핵심 구분입니다. 지도학습은 (x,y) 쌍, 비지도학습은 x만, 강화학습은 보상 신호로 학습합니다. GPT는 자기지도학습으로 다음 단어를 예측하며 훈련됩니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/supervised-learning-flow.png"
+      }
+    },
+    {
+      "id": "w1-traditional-vs-ml",
+      "heading": "전통적 프로그래밍 vs 머신러닝",
+      "type": "concept",
+      "mdxHeading": "## 머신러닝: 컴퓨터가 규칙을 배운다",
+      "speakerNote": "전통적 방식은 사람이 규칙을 쓰고, ML은 데이터가 규칙을 만듭니다. 얼굴 인식, 자연어 처리처럼 규칙으로 표현 불가능한 문제가 ML 전환의 핵심 동력입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/ai-ml-dl-basics-2.png"
+      }
+    },
+    {
+      "id": "w1-linear-regression",
+      "heading": "선형 회귀: y = wx + b",
+      "type": "concept",
+      "mdxHeading": "## 선형 회귀 (Linear Regression)",
+      "speakerNote": "ML의 Hello World. 데이터를 가장 잘 설명하는 직선을 찾습니다. MSE 손실 함수로 '얼마나 틀렸는지' 측정하고, 경사하강법으로 최적의 w, b를 찾아갑니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/linear-vs-logistic.png"
+      }
+    },
+    {
+      "id": "w1-logistic-regression",
+      "heading": "로지스틱 회귀 + 시그모이드",
+      "type": "concept",
+      "mdxHeading": "## 로지스틱 회귀 (Logistic Regression)",
+      "speakerNote": "연속값 대신 확률을 출력합니다. 시그모이드 함수가 핵심. 0~1 사이 값으로 압축합니다. 이 함수가 나중에 신경망 활성화 함수로 이어집니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/sigmoid-function.png"
+      }
+    },
+    {
+      "id": "w1-gradient-descent",
+      "heading": "경사하강법: 손실을 줄여가는 과정",
+      "type": "diagram",
+      "mdxHeading": "## 경사하강법 (Gradient Descent) 심화",
+      "speakerNote": "기울기를 따라 가중치를 반복 업데이트합니다. 학습률이 너무 크면 발산, 너무 작으면 수렴 느림. 이 개념이 모든 딥러닝 학습의 기반입니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/gradient-descent.png"
+      }
+    },
+    {
+      "id": "w1-preprocessing",
+      "heading": "데이터 전처리: 정규화 · 인코딩 · 결측치",
+      "type": "concept",
+      "mdxHeading": "## 정규화와 스케일링 (Normalization & Scaling)",
+      "speakerNote": "Garbage in, garbage out. Min-Max 정규화는 0~1, Z-score 표준화는 평균0 분산1. 범주형 데이터는 원-핫 인코딩으로 숫자 변환합니다. 거리 기반 모델에서 필수.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/normalization-comparison.png"
+      }
+    },
+    {
+      "id": "w1-train-val-test",
+      "heading": "학습 / 검증 / 테스트 분리",
+      "type": "diagram",
+      "mdxHeading": "## 해결책: 3-Way Split (학습/검증/테스트 분리)",
+      "speakerNote": "학습 데이터로 모델 훈련, 검증 세트로 하이퍼파라미터 튜닝, 테스트 세트로 최종 성능 측정. 같은 데이터로 학습+평가하면 과적합을 감지할 수 없습니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/train-val-test-14.png"
+      }
+    },
+    {
+      "id": "w1-cross-validation",
+      "heading": "[선택] 교차 검증",
+      "type": "concept",
+      "mdxHeading": "## 데이터가 너무 적을 때: K-겹 교차 검증",
+      "speakerNote": "데이터가 적을 때 K개로 나눠서 K번 학습/검증을 반복합니다. 모든 데이터가 한 번씩 검증에 사용되므로 더 안정적인 성능 추정이 가능합니다.",
+      "image": {
+        "source": "existing",
+        "path": "/diagrams/week-1/k-fold-cross-validation.png"
+      }
+    }
+  ],
+  "connections": {
+    "keywords": ["손실 함수", "경사하강법", "과적합"],
+    "nextWeek": {
+      "week": 2,
+      "topics": ["nn-structure", "backprop", "activation-loss"],
+      "bridge": "선형 모델의 한계를 극복하기 위해 비선형 활성화 함수를 도입한 것이 신경망. 경사하강법이 역전파로 확장됩니다"
+    }
+  },
+  "qa": [
+    {
+      "question": "머신러닝과 딥러닝의 가장 핵심적인 차이는?",
+      "answer": "ML은 사람이 특성을 설계, DL은 원시 데이터에서 특성을 자동 학습 (표현 학습)",
+      "difficulty": "basic"
+    },
+    {
+      "question": "선형 회귀에서 경사하강법을 쓰는 이유는? 정규 방정식도 있는데?",
+      "answer": "정규 방정식은 O(n^3)으로 대규모 데이터에 비효율적. 경사하강법은 확장 가능하고 비선형 모델에도 범용",
+      "difficulty": "advanced"
+    },
+    {
+      "question": "검증 세트와 테스트 세트의 차이는?",
+      "answer": "검증은 하이퍼파라미터 튜닝에 반복 사용, 테스트는 최종 성능 측정에 딱 한 번. 테스트를 여러 번 쓰면 간접적 과적합",
+      "difficulty": "intermediate"
+    }
+  ]
+}
