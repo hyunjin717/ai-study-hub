@@ -95,7 +95,7 @@ export default async function WeekPage({ params }: Props) {
       <section className="mb-10">
         <h2 className="text-lg font-semibold mb-4">발표자료</h2>
         <Link
-          href={`/slides/${week}`}
+          href={`/present/${week}`}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-medium transition-opacity hover:opacity-90"
           style={{ backgroundColor: color }}
         >
