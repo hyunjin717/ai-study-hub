@@ -58,6 +58,24 @@
   weeks: [1]
   related: [supervised, unsupervised, self-supervised]
 
+- id: weight
+  term: 가중치 (Weight)
+  definition: 신경망에서 입력값에 곱해지는 학습 가능한 파라미터. 입력의 중요도를 결정한다.
+  weeks: [1, 2]
+  related: [bias, gradient-descent]
+
+- id: bias
+  term: 편향 (Bias)
+  definition: 가중합에 더해지는 상수. 일차함수 y=ax+b에서 b에 해당하며 출력을 이동시킨다.
+  weeks: [1, 2]
+  related: [weight]
+
+- id: hyperparameter
+  term: 하이퍼파라미터 (Hyperparameter)
+  definition: 모델이 스스로 학습하는 값(가중치)이 아니라, 사람이 미리 정해주는 설정값 (예 - 학습률, 배치 크기)
+  weeks: [2]
+  related: [gradient-descent, cross-validation]
+
 - id: linear-regression
   term: 선형 회귀 (Linear Regression)
   definition: 연속적인 출력값을 예측하기 위해 입력과 출력 사이의 선형 관계를 모델링하는 알고리즘

@@ -8,9 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "gen:slides": "bash scripts/gen-slides.sh",
-    "validate": "npx tsx scripts/validate-terms.ts"
+    "validate": "npx tsx scripts/validate-terms.ts",
+    "generate": "npx tsx scripts/generate-content.ts",
+    "check-quality": "npx tsx scripts/check-content-quality.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.82.0",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "^16.2.2",

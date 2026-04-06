@@ -1,0 +1,538 @@
+# AI Study Hub — 전체 토픽 정의
+# 이 파일은 generate-content.ts의 입력으로 사용된다.
+# 각 토픽은 파이프라인을 통해 MDX + 이미지 + 메타데이터로 변환된다.
+
+topics:
+  # ============================================================
+  # WEEK 1: ML 기초
+  # ============================================================
+  - id: w1-ai-ml-dl
+    week: 1
+    slug: ai-ml-dl-basics
+    title: "AI · ML · DL 개념 정리"
+    domain: ml-fundamentals
+    prerequisites: []
+    depth: standard
+    why_matters: "AI, ML, DL이 각각 무엇이고 어떤 관계인지 — 이후 모든 학습의 지도(map)."
+    key_concepts:
+      - name: "인공지능 (AI)"
+        hs_hint: "사람처럼 생각하거나 행동하는 컴퓨터 프로그램을 만드는 기술"
+      - name: "머신러닝 (ML)"
+        hs_hint: "데이터를 주면 스스로 패턴을 찾아 예측하는 프로그램"
+      - name: "딥러닝 (DL)"
+        hs_hint: "많은 층을 쌓은 신경망으로 복잡한 패턴을 학습하는 머신러닝의 한 종류"
+      - name: "지도학습 / 비지도학습 / 강화학습"
+        hs_hint: "정답을 주고 학습 / 정답 없이 패턴 발견 / 보상으로 행동을 학습"
+    cross_week_connections: []
+    diagrams_needed:
+      - "AI ⊃ ML ⊃ DL 포함 관계 벤 다이어그램"
+      - "지도학습 vs 비지도학습 vs 강화학습 비교 흐름도"
+      - "AI 역사 타임라인: 1956 다트머스 → 퍼셉트론 → AI 겨울 → 딥러닝 부흥"
+
+  - id: w1-traditional-vs-ml
+    week: 1
+    slug: traditional-vs-ml
+    title: "전통 프로그래밍 vs 머신러닝"
+    domain: ml-fundamentals
+    prerequisites: [w1-ai-ml-dl]
+    depth: standard
+    why_matters: "왜 규칙 기반이 아니라 데이터 기반으로 전환했는지. ML의 존재 이유."
+    key_concepts:
+      - name: "규칙 기반 프로그래밍"
+        hs_hint: "사람이 직접 if/else 규칙을 작성하는 전통적 방식"
+      - name: "데이터 기반 학습"
+        hs_hint: "데이터에서 패턴을 자동으로 찾는 ML 방식"
+      - name: "특성 공학 (Feature Engineering)"
+        hs_hint: "데이터에서 모델에 유용한 정보를 골라내거나 새로 만드는 작업"
+    cross_week_connections:
+      - from: w1-ai-ml-dl
+        concept: "ML의 정의"
+        how: "ML이 '무엇'인지 배웠다면, 여기서는 '왜' ML이 필요한지를 전통 방식과 비교하여 이해"
+    diagrams_needed:
+      - "전통 프로그래밍 vs ML 패러다임 비교 (Input+Rules→Output vs Input+Output→Model)"
+      - "스팸 필터 예시: 규칙 기반 vs ML 기반 접근"
+
+  - id: w1-regression
+    week: 1
+    slug: regression
+    title: "선형 회귀 · 로지스틱 회귀"
+    domain: ml-fundamentals
+    prerequisites: [w1-ai-ml-dl]
+    depth: deep
+    why_matters: "신경망의 한 뉴런 = 로지스틱 회귀. 경사하강법은 모든 학습의 엔진. 여기가 딥러닝의 출발점."
+    key_concepts:
+      - name: "선형 회귀 (Linear Regression)"
+        hs_hint: "데이터에 가장 잘 맞는 직선을 찾아 연속적인 값을 예측하는 모델"
+      - name: "로지스틱 회귀 (Logistic Regression)"
+        hs_hint: "직선 대신 S자 곡선을 사용해 '예/아니오' 분류를 하는 모델"
+      - name: "손실 함수 (Loss Function)"
+        hs_hint: "모델의 예측이 정답에서 얼마나 떨어져 있는지 숫자로 측정하는 함수"
+      - name: "경사하강법 (Gradient Descent)"
+        hs_hint: "산에서 가장 빠르게 내려가는 방향을 찾아 한 걸음씩 이동하는 최적화 방법"
+      - name: "정규방정식 (Normal Equation)"
+        hs_hint: "수학적으로 정확한 최적해를 한 번에 구하는 공식. 데이터가 크면 사용 불가."
+    cross_week_connections:
+      - from: w1-ai-ml-dl
+        concept: "지도학습"
+        how: "회귀와 분류는 지도학습의 가장 기본적인 두 가지 유형"
+    diagrams_needed:
+      - "선형 회귀: 데이터 산점도 + 최적 직선"
+      - "Sigmoid 함수 그래프와 결정 경계"
+      - "경사하강법: 3D 손실 표면에서의 하강 경로"
+      - "MSE vs MAE 비교: 이상치 민감도"
+
+  - id: w1-preprocessing
+    week: 1
+    slug: preprocessing
+    title: "데이터 전처리 기초"
+    domain: ml-fundamentals
+    prerequisites: [w1-ai-ml-dl]
+    depth: standard
+    why_matters: "Garbage In, Garbage Out. 전처리는 모델 성능의 상한선을 결정한다."
+    key_concepts:
+      - name: "결측치 처리 (Missing Value Handling)"
+        hs_hint: "데이터에서 빈 칸을 어떻게 채울지 결정하는 것"
+      - name: "정규화 (Normalization)"
+        hs_hint: "서로 다른 단위의 데이터를 같은 범위로 맞추는 것. 키(cm)와 몸무게(kg)를 비교 가능하게."
+      - name: "인코딩 (Encoding)"
+        hs_hint: "문자 데이터(빨강, 파랑)를 숫자로 바꾸는 것. 컴퓨터는 숫자만 이해하니까."
+    cross_week_connections:
+      - from: w1-ai-ml-dl
+        concept: "데이터 기반 학습"
+        how: "ML은 데이터에서 배우므로, 데이터 품질이 곧 모델 품질"
+    diagrams_needed:
+      - "Min-Max 정규화 vs Z-Score 표준화 비교"
+      - "원-핫 인코딩 변환 과정"
+
+  - id: w1-split
+    week: 1
+    slug: train-val-test
+    title: "학습 / 검증 / 테스트 분리"
+    domain: ml-fundamentals
+    prerequisites: [w1-regression]
+    depth: standard
+    why_matters: "모델이 '진짜 실력'이 있는지 검증하는 방법. 과적합을 발견하는 첫 번째 도구."
+    key_concepts:
+      - name: "학습 세트 (Training Set)"
+        hs_hint: "모델이 공부하는 교과서. 이 데이터로 가중치를 업데이트한다."
+      - name: "검증 세트 (Validation Set)"
+        hs_hint: "모의고사. 학습 중간에 실력을 확인하고 하이퍼파라미터를 조정한다."
+      - name: "테스트 세트 (Test Set)"
+        hs_hint: "수능. 최종 실력 평가. 한 번만 사용해야 공정하다."
+      - name: "과적합 (Overfitting)"
+        hs_hint: "교과서는 달달 외웠지만 새로운 문제는 못 푸는 상태"
+      - name: "교차 검증 (Cross-Validation)"
+        hs_hint: "데이터가 적을 때, 돌아가며 검증 세트를 바꿔가며 여러 번 테스트하는 방법"
+    cross_week_connections:
+      - from: w1-regression
+        concept: "손실 함수"
+        how: "학습 손실은 낮은데 검증 손실이 높으면 과적합. 이 차이를 모니터링."
+    diagrams_needed:
+      - "Train/Val/Test 분리 비율 시각화 (보통 8:1:1)"
+      - "과적합 곡선: 학습 오차 vs 검증 오차 (에폭에 따른 변화)"
+
+  # ============================================================
+  # WEEK 2: 신경망 구조 & 학습 원리
+  # ============================================================
+  - id: w2-nn-structure
+    week: 2
+    slug: nn-structure
+    title: "신경망 구조"
+    domain: neural-networks
+    prerequisites: [w1-regression]
+    depth: deep
+    why_matters: "로지스틱 회귀를 여러 층 쌓으면 신경망. 구조를 이해해야 학습 원리를 이해한다."
+    key_concepts:
+      - name: "퍼셉트론 (Perceptron)"
+        hs_hint: "가장 단순한 인공 뉴런. 입력을 받아 가중합을 계산하고, 임계값을 넘으면 1 아니면 0을 출력."
+      - name: "다층 퍼셉트론 (MLP)"
+        hs_hint: "퍼셉트론을 여러 층으로 쌓은 신경망. 입력층, 은닉층, 출력층으로 구성."
+      - name: "은닉층 (Hidden Layer)"
+        hs_hint: "입력과 출력 사이에 있는 중간 층. 이 층이 많을수록 복잡한 패턴을 학습할 수 있다."
+      - name: "보편 근사 정리 (Universal Approximation Theorem)"
+        hs_hint: "은닉층이 하나라도 있으면 이론적으로 어떤 함수든 근사할 수 있다는 수학 정리"
+    cross_week_connections:
+      - from: w1-regression
+        concept: "로지스틱 회귀"
+        how: "로지스틱 회귀 = 활성화 함수가 Sigmoid인 단일 뉴런. 이걸 여러 개 쌓으면 신경망."
+    diagrams_needed:
+      - "생물학적 뉴런 vs 인공 뉴런 비교"
+      - "3층 MLP 구조도: 입력층 → 은닉층 → 출력층"
+      - "XOR 문제: 단층으로 불가능 → 다층으로 해결"
+
+  - id: w2-backprop
+    week: 2
+    slug: backprop
+    title: "순전파 · 역전파 · 경사하강법"
+    domain: neural-networks
+    prerequisites: [w1-regression]
+    depth: deep
+    why_matters: "신경망이 어떻게 학습하는가의 핵심 메커니즘. 1주차 경사하강법의 확장."
+    key_concepts:
+      - name: "순전파 (Forward Pass)"
+        hs_hint: "입력 데이터가 신경망을 통과하며 결과를 계산하는 과정"
+      - name: "역전파 (Backpropagation)"
+        hs_hint: "결과의 오차를 거꾸로 전파하여 가중치를 수정하는 방법"
+      - name: "연쇄 법칙 (Chain Rule)"
+        hs_hint: "겹겹이 쌓인 함수의 미분을 각 단계의 미분의 곱으로 분해하는 수학 규칙"
+      - name: "계산 그래프 (Computational Graph)"
+        hs_hint: "수학 연산을 그림으로 표현한 것. 순전파는 왼→오, 역전파는 오→왼."
+      - name: "Adam 옵티마이저"
+        hs_hint: "각 가중치마다 학습률을 자동 조절해주는 최적화 알고리즘. 현재 사실상 기본값."
+    cross_week_connections:
+      - from: w1-regression
+        concept: "손실 함수와 경사하강법"
+        how: "선형 회귀의 MSE 최적화가 신경망의 역전파로 일반화된다"
+    diagrams_needed:
+      - "순전파 계산 그래프: 입력 → 가중합 → 활성화 → 출력"
+      - "역전파 기울기 흐름: 출력 오차가 각 층으로 전파되는 과정"
+      - "경사하강법 변형 비교: Batch vs SGD vs Mini-batch 수렴 경로"
+      - "옵티마이저 진화 계보: SGD → Momentum → RMSprop → Adam"
+
+  - id: w2-activation
+    week: 2
+    slug: activation-loss
+    title: "활성화 함수 · 손실 함수"
+    domain: neural-networks
+    prerequisites: [w2-nn-structure]
+    depth: deep
+    why_matters: "활성화 함수가 없으면 신경망은 그냥 큰 선형 함수. 손실 함수가 학습의 방향을 결정."
+    key_concepts:
+      - name: "Sigmoid"
+        hs_hint: "출력을 0~1 사이로 압축하는 S자 곡선 함수. 확률 해석 가능하지만 기울기 소실 문제."
+      - name: "ReLU (Rectified Linear Unit)"
+        hs_hint: "음수는 0, 양수는 그대로 통과. 단순하지만 기울기 소실 해결. 현재 가장 많이 쓰임."
+      - name: "Softmax"
+        hs_hint: "여러 클래스의 확률 합이 1이 되게 만드는 함수. 다중 분류 출력층에 사용."
+      - name: "Cross-Entropy Loss"
+        hs_hint: "분류 문제에서 예측 확률과 실제 정답의 차이를 측정하는 손실 함수"
+    cross_week_connections:
+      - from: w2-backprop
+        concept: "역전파 시 기울기"
+        how: "활성화 함수의 미분값이 역전파 기울기 흐름을 결정. Sigmoid의 기울기 소실이 ReLU 등장의 원인."
+    diagrams_needed:
+      - "활성화 함수 비교: Sigmoid vs Tanh vs ReLU vs Leaky ReLU (그래프 + 미분)"
+      - "Softmax 함수 동작: 로짓 → 확률 변환 과정"
+      - "손실 함수 비교: MSE vs Cross-Entropy 적용 상황"
+
+  - id: w2-overfitting
+    week: 2
+    slug: overfitting
+    title: "과적합 · Dropout · Batch Normalization"
+    domain: neural-networks
+    prerequisites: [w2-backprop]
+    depth: standard
+    why_matters: "모델이 학습 데이터를 외워버리면 실전에서 쓸모없다. 정규화는 이를 방지하는 핵심 기법."
+    key_concepts:
+      - name: "과적합 (Overfitting)"
+        hs_hint: "교과서를 달달 외워서 시험은 100점이지만, 새로운 응용 문제는 못 푸는 상태"
+      - name: "Dropout"
+        hs_hint: "학습할 때 무작위로 뉴런 일부를 꺼버리는 기법. 특정 뉴런에 의존하지 않도록."
+      - name: "Batch Normalization"
+        hs_hint: "각 층의 출력을 평균 0, 분산 1로 정규화. 학습 안정화와 속도 향상."
+      - name: "L1/L2 정규화"
+        hs_hint: "가중치가 너무 커지는 것을 페널티로 방지. L1은 불필요한 가중치를 0으로, L2는 전체적으로 작게."
+    cross_week_connections:
+      - from: w1-split
+        concept: "학습/검증 분리"
+        how: "검증 손실이 올라가기 시작하면 과적합. 여기서 배우는 기법들로 이를 방지."
+      - from: w2-backprop
+        concept: "역전파"
+        how: "Dropout은 역전파 시 무작위 뉴런을 끄고, BN은 역전파 시 정규화 파라미터도 학습."
+    diagrams_needed:
+      - "과적합 vs 과소적합: 학습/검증 오차 곡선"
+      - "Dropout 동작: 학습 시 vs 추론 시 뉴런 활성화 비교"
+
+  # ============================================================
+  # WEEK 3: Vision AI 기초
+  # ============================================================
+  - id: w3-image-data
+    week: 3
+    slug: image-data
+    title: "이미지 데이터의 특성"
+    domain: vision-ai
+    prerequisites: [w1-preprocessing]
+    depth: standard
+    why_matters: "이미지는 숫자 배열이다. 이 사실을 이해해야 CNN이 왜 필요한지 알 수 있다."
+    key_concepts:
+      - name: "픽셀과 채널"
+        hs_hint: "이미지는 작은 점(픽셀)의 모음. 컬러 이미지는 빨강/초록/파랑 3개 채널."
+      - name: "텐서 표현"
+        hs_hint: "이미지를 (높이 x 너비 x 채널) 3차원 숫자 배열로 표현하는 것"
+      - name: "MLP의 한계"
+        hs_hint: "이미지를 1차원으로 펴서 MLP에 넣으면 공간 정보가 사라지고 파라미터가 폭발"
+    cross_week_connections:
+      - from: w1-preprocessing
+        concept: "정규화"
+        how: "이미지 픽셀(0~255)을 0~1로 정규화하는 것이 이미지 전처리의 기본"
+    diagrams_needed:
+      - "이미지의 숫자 표현: 사진 → 픽셀 격자 → 숫자 배열"
+      - "RGB 채널 분리: 컬러 이미지가 3개 그레이스케일로 분해되는 과정"
+
+  - id: w3-cnn
+    week: 3
+    slug: cnn
+    title: "CNN 구조"
+    domain: vision-ai
+    prerequisites: [w2-nn-structure, w3-image-data]
+    depth: deep
+    why_matters: "이미지에서 패턴을 찾는 핵심 아키텍처. 모든 Vision AI의 기반."
+    key_concepts:
+      - name: "합성곱 (Convolution)"
+        hs_hint: "작은 필터를 이미지 위에서 슬라이딩하며 특징을 추출하는 연산"
+      - name: "필터/커널 (Filter/Kernel)"
+        hs_hint: "이미지에서 특정 패턴(가장자리, 곡선 등)을 감지하는 작은 행렬"
+      - name: "풀링 (Pooling)"
+        hs_hint: "이미지 크기를 줄이면서 중요한 정보만 남기는 연산. 계산량 감소."
+      - name: "특성 맵 (Feature Map)"
+        hs_hint: "필터가 이미지에서 찾아낸 패턴의 위치를 표시한 지도"
+    cross_week_connections:
+      - from: w2-nn-structure
+        concept: "MLP"
+        how: "MLP는 전체 연결이라 파라미터 폭발. CNN은 가중치 공유로 해결."
+      - from: w3-image-data
+        concept: "공간 정보"
+        how: "MLP는 공간 정보를 잃지만, CNN은 필터의 슬라이딩으로 위치 정보를 보존."
+    diagrams_needed:
+      - "합성곱 연산: 3x3 필터가 이미지 위를 슬라이딩하는 애니메이션적 표현"
+      - "CNN 전체 구조: 입력 → Conv → Pool → Conv → Pool → Flatten → FC → 출력"
+      - "특성 맵 시각화: 얕은 층(가장자리) vs 깊은 층(복잡한 패턴)"
+
+  # ============================================================
+  # WEEK 4: Vision AI 심화
+  # ============================================================
+  - id: w4-resnet
+    week: 4
+    slug: resnet
+    title: "ResNet · Residual Connection"
+    domain: vision-ai
+    prerequisites: [w3-cnn]
+    depth: deep
+    why_matters: "깊은 신경망이 왜 오히려 성능이 떨어지는지, 그리고 skip connection이 이를 어떻게 해결하는지."
+    key_concepts:
+      - name: "성능 저하 문제 (Degradation Problem)"
+        hs_hint: "층을 더 깊이 쌓으면 오히려 성능이 나빠지는 현상. 과적합과는 다른 문제."
+      - name: "Residual Connection (Skip Connection)"
+        hs_hint: "입력을 그대로 출력에 더해주는 지름길. 기울기가 직접 흐를 수 있게."
+      - name: "Residual Block"
+        hs_hint: "F(x) + x 구조. 네트워크가 잔차(residual)만 학습하면 되므로 학습이 쉬워진다."
+    cross_week_connections:
+      - from: w3-cnn
+        concept: "CNN 구조"
+        how: "CNN을 깊이 쌓으면 성능이 떨어지는 문제를 ResNet이 해결"
+      - from: w2-backprop
+        concept: "기울기 소실"
+        how: "Residual Connection은 역전파 시 기울기가 층을 건너뛰어 직접 전달되게 하여 기울기 소실 완화"
+    diagrams_needed:
+      - "일반 네트워크 vs ResNet: 성능 저하 현상 그래프"
+      - "Residual Block 구조: F(x) + x의 데이터 흐름"
+      - "ResNet 기울기 흐름: skip connection을 통한 기울기 직접 전달"
+
+  - id: w4-transfer
+    week: 4
+    slug: transfer-learning
+    title: "Transfer Learning"
+    domain: vision-ai
+    prerequisites: [w4-resnet]
+    depth: standard
+    why_matters: "ImageNet에서 학습된 모델을 가져와 적은 데이터로 새 문제를 푸는 실무의 핵심 기법."
+    key_concepts:
+      - name: "사전 학습 모델 (Pretrained Model)"
+        hs_hint: "대규모 데이터(예: ImageNet 1400만 장)로 미리 학습해둔 모델"
+      - name: "미세 조정 (Fine-tuning)"
+        hs_hint: "사전 학습 모델의 가중치를 새 데이터에 맞게 살짝 조정하는 것"
+      - name: "Feature Extraction"
+        hs_hint: "사전 학습 모델의 앞쪽 층은 고정하고, 마지막 분류 층만 새로 학습"
+    cross_week_connections:
+      - from: w4-resnet
+        concept: "ResNet"
+        how: "ResNet-50, ResNet-101 등이 Transfer Learning에서 가장 많이 사용되는 backbone"
+    diagrams_needed:
+      - "Transfer Learning 과정: ImageNet 학습 → 고정/미세조정 → 새 작업"
+      - "Fine-tuning vs Feature Extraction 비교"
+
+  - id: w4-augmentation
+    week: 4
+    slug: augmentation
+    title: "데이터 증강"
+    domain: vision-ai
+    prerequisites: [w3-image-data]
+    depth: standard
+    why_matters: "데이터가 부족할 때 인위적으로 늘리는 기법. 적은 데이터로 더 좋은 모델을 만든다."
+    key_concepts:
+      - name: "기본 증강 (Basic Augmentation)"
+        hs_hint: "회전, 뒤집기, 자르기, 색상 변환 등으로 이미지 변형"
+      - name: "고급 증강 (Advanced Augmentation)"
+        hs_hint: "Mixup, Cutout, CutMix 등 이미지를 섞거나 잘라붙이는 기법"
+      - name: "증강 파이프라인"
+        hs_hint: "여러 증강 기법을 조합하여 학습 시 자동 적용하는 파이프라인"
+    cross_week_connections:
+      - from: w3-image-data
+        concept: "이미지 데이터 특성"
+        how: "이미지의 숫자 배열 특성을 이용해 기하학적/색상 변환으로 데이터를 늘림"
+    diagrams_needed:
+      - "증강 기법 갤러리: 원본 → 회전/뒤집기/색변환/자르기 결과"
+      - "Cutout, Mixup, CutMix 비교"
+
+  # ============================================================
+  # WEEK 5: NLP 기초 & Attention
+  # ============================================================
+  - id: w5-text-embed
+    week: 5
+    slug: text-embedding
+    title: "텍스트 전처리 · 임베딩"
+    domain: nlp-transformer
+    prerequisites: [w1-preprocessing]
+    depth: deep
+    why_matters: "컴퓨터는 텍스트를 직접 이해하지 못한다. 텍스트를 숫자(벡터)로 바꾸는 것이 NLP의 첫 번째 도전."
+    key_concepts:
+      - name: "토큰화 (Tokenization)"
+        hs_hint: "문장을 단어나 서브워드 단위로 쪼개는 것. '나는 학생이다' → ['나는', '학생', '이다']"
+      - name: "Word2Vec"
+        hs_hint: "단어를 의미가 비슷한 것끼리 가까운 벡터로 표현하는 방법. '왕-남자+여자=여왕'"
+      - name: "임베딩 (Embedding)"
+        hs_hint: "단어를 고정 길이의 숫자 벡터로 변환하는 것. 의미적 유사성이 거리로 표현됨."
+    cross_week_connections:
+      - from: w1-preprocessing
+        concept: "인코딩"
+        how: "1주차의 원-핫 인코딩은 단어 간 관계를 표현 못함 → 임베딩이 이를 해결"
+    diagrams_needed:
+      - "원-핫 인코딩 vs 임베딩 벡터 비교"
+      - "Word2Vec 벡터 공간: 의미적 관계가 벡터 연산으로 표현되는 예시"
+      - "토큰화 과정: 문장 → 토큰 → 인덱스 → 임베딩 벡터"
+
+  - id: w5-rnn
+    week: 5
+    slug: rnn-lstm
+    title: "RNN · LSTM · GRU"
+    domain: nlp-transformer
+    prerequisites: [w2-backprop]
+    depth: deep
+    why_matters: "시퀀스 데이터(문장, 시계열)를 처리하는 최초의 아키텍처. Transformer 이전의 NLP 기반."
+    key_concepts:
+      - name: "RNN (Recurrent Neural Network)"
+        hs_hint: "이전 단어의 기억을 다음 단어 처리에 전달하는 신경망. 순서가 중요한 데이터에 사용."
+      - name: "LSTM (Long Short-Term Memory)"
+        hs_hint: "RNN의 기억 소실 문제를 게이트 구조로 해결. 중요한 정보를 오래 기억할 수 있다."
+      - name: "GRU (Gated Recurrent Unit)"
+        hs_hint: "LSTM을 간소화한 버전. 게이트가 2개로 줄어 계산이 빠르면서 성능은 비슷."
+      - name: "BPTT (Backpropagation Through Time)"
+        hs_hint: "시간 축으로 펼친 RNN에 역전파를 적용하는 방법. 시퀀스가 길면 기울기 소실."
+    cross_week_connections:
+      - from: w2-backprop
+        concept: "역전파와 기울기 소실"
+        how: "RNN의 BPTT는 역전파를 시간 축으로 확장한 것. 긴 시퀀스에서 기울기 소실이 심해져 LSTM이 등장."
+    diagrams_needed:
+      - "RNN 펼치기: 시간 축으로 펼친 RNN 구조"
+      - "LSTM 셀 구조: 게이트(forget, input, output)의 데이터 흐름"
+      - "RNN vs LSTM 기울기 흐름 비교"
+
+  - id: w5-attention
+    week: 5
+    slug: attention
+    title: "Seq2Seq · Attention"
+    domain: nlp-transformer
+    prerequisites: [w5-rnn]
+    depth: deep
+    why_matters: "번역기의 핵심 구조. Attention은 Transformer의 직접적 전신."
+    key_concepts:
+      - name: "Seq2Seq (Encoder-Decoder)"
+        hs_hint: "입력 시퀀스를 하나의 벡터로 압축(인코더)하고, 이를 풀어서 출력 시퀀스를 생성(디코더)"
+      - name: "Attention 메커니즘"
+        hs_hint: "디코더가 출력을 생성할 때, 입력의 어느 부분에 '주목'해야 하는지 가중치를 계산"
+      - name: "Bottleneck 문제"
+        hs_hint: "긴 문장을 하나의 고정 벡터로 압축하면 정보 손실. Attention이 이를 해결."
+    cross_week_connections:
+      - from: w5-rnn
+        concept: "RNN/LSTM"
+        how: "Seq2Seq의 인코더/디코더가 LSTM으로 구성. LSTM의 한계(고정 벡터 압축)를 Attention이 해결."
+    diagrams_needed:
+      - "Seq2Seq 구조: 인코더 → 컨텍스트 벡터 → 디코더"
+      - "Attention 시각화: 번역 시 각 출력 단어가 입력의 어느 부분에 주목하는지"
+      - "Bottleneck 문제와 Attention의 해결"
+
+  # ============================================================
+  # WEEK 6: Transformer 원리
+  # ============================================================
+  - id: w6-transformer
+    week: 6
+    slug: transformer
+    title: "Transformer 구조"
+    domain: nlp-transformer
+    prerequisites: [w5-attention]
+    depth: deep
+    why_matters: "GPT, BERT, 모든 현대 AI의 기반 아키텍처. 'Attention Is All You Need'."
+    key_concepts:
+      - name: "Self-Attention"
+        hs_hint: "문장 안에서 각 단어가 다른 모든 단어와의 관계를 동시에 계산하는 메커니즘"
+      - name: "Query, Key, Value"
+        hs_hint: "Self-Attention의 3가지 요소. Query가 '질문', Key가 '라벨', Value가 '내용'. 도서관 검색 비유."
+      - name: "Multi-Head Attention"
+        hs_hint: "Self-Attention을 여러 개 병렬로 실행하여 다양한 관계를 동시에 포착"
+      - name: "Positional Encoding"
+        hs_hint: "Transformer는 순서 정보가 없어서, 단어 위치를 알려주는 신호를 더해줌"
+    cross_week_connections:
+      - from: w5-attention
+        concept: "Attention 메커니즘"
+        how: "Seq2Seq의 Attention이 Self-Attention으로 발전. RNN 없이 Attention만으로 동작."
+    diagrams_needed:
+      - "Transformer 전체 구조: 인코더 스택 + 디코더 스택"
+      - "Self-Attention 계산 과정: Q, K, V 행렬 → 가중치 → 출력"
+      - "Positional Encoding: 위치 정보가 임베딩에 더해지는 과정"
+      - "Multi-Head Attention: 여러 head가 다른 관계를 포착하는 시각화"
+
+  - id: w6-ffn-residual
+    week: 6
+    slug: ffn-residual
+    title: "FFN · Residual · LayerNorm"
+    domain: nlp-transformer
+    prerequisites: [w6-transformer, w4-resnet]
+    depth: standard
+    why_matters: "Transformer 블록의 나머지 구성요소. 안정적인 학습을 위한 필수 부품들."
+    key_concepts:
+      - name: "Feed-Forward Network (FFN)"
+        hs_hint: "Attention 출력을 변환하는 2층 MLP. 각 위치에 독립적으로 적용."
+      - name: "Layer Normalization"
+        hs_hint: "각 층의 출력을 정규화하여 학습을 안정화. Batch Norm의 시퀀스 버전."
+      - name: "Residual Connection in Transformer"
+        hs_hint: "ResNet에서 배운 skip connection이 Transformer에서도 사용됨"
+    cross_week_connections:
+      - from: w4-resnet
+        concept: "Residual Connection"
+        how: "ResNet에서 배운 skip connection이 Transformer의 각 서브레이어에도 적용됨"
+      - from: w6-transformer
+        concept: "Self-Attention"
+        how: "Transformer 블록 = Self-Attention + FFN + Residual + LayerNorm"
+    diagrams_needed:
+      - "Transformer 블록 상세: Attention → Add&Norm → FFN → Add&Norm"
+      - "Layer Norm vs Batch Norm 비교"
+
+  - id: w6-bert-gpt
+    week: 6
+    slug: bert-gpt
+    title: "BERT vs GPT"
+    domain: nlp-transformer
+    prerequisites: [w6-transformer]
+    depth: deep
+    why_matters: "같은 Transformer에서 갈라진 두 방향. 이해 vs 생성. 현재 AI 생태계의 양대 축."
+    key_concepts:
+      - name: "BERT (Bidirectional Encoder)"
+        hs_hint: "문장을 양방향으로 읽어 문맥을 이해하는 모델. 빈칸 채우기(MLM)로 학습."
+      - name: "GPT (Generative Pre-trained Transformer)"
+        hs_hint: "다음 단어를 예측하며 텍스트를 생성하는 모델. ChatGPT의 기반."
+      - name: "사전학습-미세조정 (Pre-train & Fine-tune)"
+        hs_hint: "대량의 텍스트로 미리 학습(사전학습) → 특정 작업에 맞게 추가 학습(미세조정)"
+      - name: "인코더 vs 디코더"
+        hs_hint: "BERT는 인코더만 사용(이해), GPT는 디코더만 사용(생성)"
+    cross_week_connections:
+      - from: w6-transformer
+        concept: "Transformer 구조"
+        how: "BERT는 Transformer 인코더만, GPT는 디코더만 사용. 같은 뿌리에서 다른 방향."
+      - from: w4-transfer
+        concept: "Transfer Learning"
+        how: "BERT/GPT의 사전학습-미세조정 패러다임은 Vision의 Transfer Learning과 같은 아이디어"
+    diagrams_needed:
+      - "BERT vs GPT 구조 비교: 인코더 vs 디코더, 양방향 vs 단방향"
+      - "BERT의 MLM: 빈칸 채우기 학습 과정"
+      - "GPT의 자기회귀 생성: 다음 토큰 예측 과정"
+      - "Pre-train → Fine-tune 파이프라인"

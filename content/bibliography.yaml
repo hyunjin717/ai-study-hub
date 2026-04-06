@@ -174,6 +174,30 @@
   url: "https://scikit-learn.org/stable/modules/preprocessing.html"
   accessed: "2026-04-03"
 
+- id: d2l-backprop
+  type: web
+  title: "Forward Propagation, Backward Propagation, and Computational Graphs"
+  authors: ["Dive into Deep Learning"]
+  year: 2023
+  url: "http://d2l.ai/chapter_multilayer-perceptrons/backprop.html"
+  accessed: "2026-04-05"
+
+- id: pytorch-autograd
+  type: web
+  title: "Automatic Differentiation with torch.autograd"
+  authors: ["PyTorch Documentation"]
+  year: 2024
+  url: "https://docs.pytorch.org/tutorials/beginner/basics/autogradqs_tutorial.html"
+  accessed: "2026-04-05"
+
+- id: kingma2014adam
+  type: paper
+  title: "Adam: A Method for Stochastic Optimization"
+  authors: ["Kingma, D.P.", "Ba, J."]
+  year: 2014
+  url: "https://arxiv.org/abs/1412.6980"
+  accessed: "2026-04-05"
+
 - id: muller2016
   type: book
   title: "Introduction to Machine Learning with Python"
@@ -181,3 +205,59 @@
   year: 2016
   url: "https://www.oreilly.com/library/view/introduction-to-machine/9781449369880/"
   accessed: "2026-04-03"
+
+- id: nair2010
+  type: paper
+  title: "Rectified Linear Units Improve Restricted Boltzmann Machines"
+  authors: ["Nair, V.", "Hinton, G.E."]
+  year: 2010
+  url: "https://www.cs.toronto.edu/~fritz/absps/reluICML.pdf"
+  accessed: "2026-04-05"
+
+- id: glorot2011
+  type: paper
+  title: "Deep Sparse Rectifier Neural Networks"
+  authors: ["Glorot, X.", "Bordes, A.", "Bengio, Y."]
+  year: 2011
+  url: "https://proceedings.mlr.press/v15/glorot11a.html"
+  accessed: "2026-04-05"
+
+- id: maas2013
+  type: paper
+  title: "Rectifier Nonlinearities Improve Neural Network Acoustic Models"
+  authors: ["Maas, A.L.", "Hannun, A.Y.", "Ng, A.Y."]
+  year: 2013
+  url: "https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf"
+  accessed: "2026-04-05"
+
+- id: rosenblatt1958
+  type: paper
+  title: "The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain"
+  authors: ["Rosenblatt, F."]
+  year: 1958
+  url: "https://psycnet.apa.org/record/1959-09865-001"
+  accessed: "2026-04-05"
+
+- id: minsky1969
+  type: book
+  title: "Perceptrons: An Introduction to Computational Geometry"
+  authors: ["Minsky, M.", "Papert, S."]
+  year: 1969
+  url: "https://en.wikipedia.org/wiki/Perceptrons_(book)"
+  accessed: "2026-04-05"
+
+- id: cybenko1989
+  type: paper
+  title: "Approximation by Superpositions of a Sigmoidal Function"
+  authors: ["Cybenko, G."]
+  year: 1989
+  url: "https://link.springer.com/article/10.1007/BF02551274"
+  accessed: "2026-04-05"
+
+- id: hornik1991
+  type: paper
+  title: "Approximation Capabilities of Multilayer Feedforward Networks"
+  authors: ["Hornik, K."]
+  year: 1991
+  url: "https://www.sciencedirect.com/science/article/abs/pii/089360809190009T"
+  accessed: "2026-04-05"
