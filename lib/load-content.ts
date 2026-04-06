@@ -25,10 +25,12 @@ export interface BibliographyEntry {
 
 export interface QAEntry {
   question: string
-  type: 'professor' | 'student'
+  type: string
   answer: string
   sources?: string[]
   difficulty: 'basic' | 'intermediate' | 'advanced'
+  key_insight?: string
+  topics?: string[]
 }
 
 export interface CurriculumNode {
@@ -85,7 +87,10 @@ export function loadBibliography(): BibliographyEntry[] {
 
 export function loadQA(weekNum: number): QAEntry[] {
   try {
-    return loadYaml<QAEntry[]>(`qa/week-${weekNum}.yaml`)
+    const raw = loadYaml<QAEntry[] | { questions: QAEntry[] }>(`qa/week-${weekNum}.yaml`)
+    if (Array.isArray(raw)) return raw
+    if (raw && 'questions' in raw) return raw.questions
+    return []
   } catch {
     return []
   }
