@@ -278,6 +278,10 @@ ABSOLUTE RULES:
 4. Use <Cite id="source-id" /> for citations
 5. Math formulas use KaTeX: inline $formula$ or block $$formula$$
 6. NEVER use text-based math (SUM_i, x^2). Always KaTeX.
+11. Internal links MUST use route paths, NOT file paths:
+    - WRONG: [회귀](/weeks/week-1/regression)
+    - CORRECT: [회귀](/week/1/regression)
+    - Pattern: /week/{weekNumber}/{slug}
 7. Image placeholders: {/* IMAGE: description */}
 8. Start with "## 이 토픽을 공부하는 이유" connecting to prerequisite topics
 9. End with "## 정리: 다음 단계로" connecting to dependent topics

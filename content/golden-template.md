@@ -74,6 +74,18 @@ $$
 
 ---
 
+## 내부 링크 규칙
+
+1. **라우트 경로를 사용한다. 파일 시스템 경로 금지.**
+   - 나쁜 예: `[회귀](/weeks/week-1/regression)` (파일 경로)
+   - 좋은 예: `[회귀](/week/1/regression)` (라우트 경로)
+2. **패턴:** `/week/{주차번호}/{slug}`
+   - Week 1 예시: `/week/1/regression`, `/week/1/train-val-test`
+   - Week 2 예시: `/week/2/backprop`, `/week/2/activation-loss`
+3. **slug는 `topic-definitions.yaml`의 slug 필드와 정확히 일치해야 한다.**
+
+---
+
 ## 용어 규칙
 
 1. **고등학생이 모르는 단어가 나오면 즉시 풀어쓴다:**
