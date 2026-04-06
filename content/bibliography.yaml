@@ -261,3 +261,43 @@
   year: 1991
   url: "https://www.sciencedirect.com/science/article/abs/pii/089360809190009T"
   accessed: "2026-04-05"
+
+- id: bellman1957
+  type: book
+  title: "Dynamic Programming"
+  authors: ["Bellman, R."]
+  year: 1957
+  url: "https://press.princeton.edu/books/paperback/9780691146683/dynamic-programming"
+  accessed: "2026-04-06"
+
+- id: loshchilov2019
+  type: paper
+  title: "Decoupled Weight Decay Regularization"
+  authors: ["Loshchilov, I.", "Hutter, F."]
+  year: 2019
+  url: "https://arxiv.org/abs/1711.05101"
+  accessed: "2026-04-06"
+
+- id: bengio2013
+  type: paper
+  title: "Representation Learning: A Review and New Perspectives"
+  authors: ["Bengio, Y.", "Courville, A.", "Vincent, P."]
+  year: 2013
+  url: "https://arxiv.org/abs/1206.5538"
+  accessed: "2026-04-06"
+
+- id: tibshirani1996
+  type: paper
+  title: "Regression Shrinkage and Selection via the Lasso"
+  authors: ["Tibshirani, R."]
+  year: 1996
+  url: "https://www.jstor.org/stable/2346178"
+  accessed: "2026-04-06"
+
+- id: hoerl1970
+  type: paper
+  title: "Ridge Regression: Biased Estimation for Nonorthogonal Problems"
+  authors: ["Hoerl, A.", "Kennard, R."]
+  year: 1970
+  url: "https://doi.org/10.1080/00401706.1970.10488634"
+  accessed: "2026-04-06"

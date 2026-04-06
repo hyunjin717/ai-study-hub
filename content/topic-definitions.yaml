@@ -131,6 +131,36 @@ topics:
       - "Train/Val/Test 분리 비율 시각화 (보통 8:1:1)"
       - "과적합 곡선: 학습 오차 vs 검증 오차 (에폭에 따른 변화)"
 
+  # [선택] Week 1
+  - id: w1-cross-validation
+    week: 1
+    slug: cross-validation
+    title: "[선택] 교차 검증 (Cross-Validation)"
+    domain: ml-fundamentals
+    prerequisites: [w1-split]
+    depth: standard
+    why_matters: "데이터가 부족할 때 모델 성능을 안정적으로 추정하는 표준 방법. 실전에서 거의 항상 사용."
+    key_concepts:
+      - name: "K-Fold Cross-Validation"
+        hs_hint: "데이터를 K조각으로 나누고 돌아가며 시험을 보는 방법. 모든 데이터가 한 번씩 시험에 사용됨"
+      - name: "Leave-One-Out (LOO)"
+        hs_hint: "데이터 1개만 남기고 나머지로 학습. 가장 극단적인 교차 검증"
+      - name: "Stratified K-Fold"
+        hs_hint: "각 조각에서 클래스 비율(예: 암 5%, 정상 95%)을 똑같이 유지하는 교차 검증"
+      - name: "Nested Cross-Validation"
+        hs_hint: "바깥 루프로 성능 평가, 안쪽 루프로 하이퍼파라미터 튜닝. 이중 교차 검증"
+    cross_week_connections:
+      - from: w1-split
+        concept: "검증 세트"
+        how: "검증 세트가 너무 작아서 불안정할 때 교차 검증으로 해결"
+      - from: w2-overfitting
+        concept: "과적합 탐지"
+        how: "교차 검증으로 과적합을 탐지하고, 정규화로 방지하는 것이 하나의 흐름"
+    diagrams_needed:
+      - "K-Fold 교차 검증: 5-Fold 예시에서 데이터가 5번 돌아가며 검증되는 과정"
+      - "Nested CV: 외부 루프(성능 평가)와 내부 루프(하이퍼파라미터 튜닝) 도식"
+      - "Time Series Split: 시계열 데이터의 교차 검증 방법"
+
   # ============================================================
   # WEEK 2: 신경망 구조 & 학습 원리
   # ============================================================
@@ -242,6 +272,65 @@ topics:
     diagrams_needed:
       - "과적합 vs 과소적합: 학습/검증 오차 곡선"
       - "Dropout 동작: 학습 시 vs 추론 시 뉴런 활성화 비교"
+
+  # [선택] Week 2
+  - id: w2-representation
+    week: 2
+    slug: representation-space
+    title: "[선택] 표현 공간 · 차원의 저주 · Manifold 가설"
+    domain: neural-networks
+    prerequisites: [w2-nn-structure]
+    depth: standard
+    why_matters: "딥러닝이 '왜' 작동하는지의 이론적 기초. 각 은닉층이 데이터를 어떻게 변환하는지 이해."
+    key_concepts:
+      - name: "표현 학습 (Representation Learning)"
+        hs_hint: "데이터의 '좋은 표현(특징)'을 사람 대신 신경망이 자동으로 찾아내는 것"
+      - name: "차원의 저주 (Curse of Dimensionality)"
+        hs_hint: "특성이 많아질수록 데이터가 희소해져서 학습이 어려워지는 현상"
+      - name: "Manifold 가설"
+        hs_hint: "고차원 데이터(예: 이미지)가 실제로는 훨씬 낮은 차원의 곡면 위에 모여있다는 가설"
+    cross_week_connections:
+      - from: w2-nn-structure
+        concept: "은닉층의 공간 변환"
+        how: "은닉층이 데이터 공간을 변환하는 것이 곧 표현 학습. Manifold를 펼치는 과정"
+      - from: w1-preprocessing
+        concept: "차원 축소"
+        how: "전처리에서 다룬 특성 선택/스케일링이 차원의 저주와 직결"
+    diagrams_needed:
+      - "은닉층별 표현 공간 변환: 입력 공간 → 은닉층1 → 은닉층2 → 분류 가능한 공간"
+      - "차원의 저주: 차원이 높아질수록 데이터 포인트 간 거리가 균일해지는 시각화"
+      - "Manifold 가설: 고차원 공간의 저차원 곡면 위에 데이터가 분포하는 개념도"
+
+  - id: w2-regularization-opt
+    week: 2
+    slug: regularization-optimizers
+    title: "[선택] L1/L2 정규화 상세 및 옵티마이저 비교"
+    domain: neural-networks
+    prerequisites: [w2-overfitting, w2-backprop]
+    depth: standard
+    why_matters: "정규화의 수학적 원리(왜 L1은 0을 만드는가)와 옵티마이저 진화(SGD→Adam). 실전 튜닝의 기초."
+    key_concepts:
+      - name: "L2 Regularization (Ridge)"
+        hs_hint: "가중치를 작게 만드는 패널티. 가중치의 제곱합을 손실에 추가"
+      - name: "L1 Regularization (Lasso)"
+        hs_hint: "가중치를 0으로 만드는 패널티. 불필요한 특성을 자동 제거"
+      - name: "Momentum"
+        hs_hint: "이전 기울기의 관성을 유지하여 진동을 줄이는 최적화 기법"
+      - name: "Adam Optimizer"
+        hs_hint: "Momentum + 파라미터별 학습률 조절을 결합한 현재 가장 인기있는 최적화 알고리즘"
+      - name: "AdamW"
+        hs_hint: "Adam에서 Weight Decay를 올바르게 분리한 변형. Transformer 학습의 표준"
+    cross_week_connections:
+      - from: w2-overfitting
+        concept: "L1/L2 기본 개념"
+        how: "과적합에서 배운 L1/L2의 직관을 수학적으로 심화"
+      - from: w2-backprop
+        concept: "경사하강법"
+        how: "기본 SGD에서 Adam까지의 진화. 역전파에서 배운 가중치 업데이트의 확장"
+    diagrams_needed:
+      - "L1 vs L2 기하학적 비교: 마름모(L1) vs 원(L2) 제약 영역과 등고선 교차"
+      - "옵티마이저 진화 계보: SGD → Momentum → Adagrad → RMSprop → Adam"
+      - "학습률 스케줄 비교: Constant, Step Decay, Cosine Annealing, Warmup+Cosine"
 
   # ============================================================
   # WEEK 3: Vision AI 기초
