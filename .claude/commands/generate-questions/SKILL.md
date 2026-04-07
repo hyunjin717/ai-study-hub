@@ -50,7 +50,10 @@ MDX 콘텐츠에서 다루지 않았지만 교수가 물어볼 수 있는 영역
 
 - 토픽당 3-5개 질문
 - difficulty 분포: basic 1-2개, intermediate 1-2개, advanced 1개
-- 각 질문에 answer (2-3문장), sources (Cite ID), key_insight (핵심 통찰 1줄) 포함
+- 각 질문에 answer, sources (Cite ID), key_insight (핵심 통찰 1줄) 포함
+- **answer 깊이:** 5-7문장. 마지막 문장은 "**왜 중요한가:**"로 시작하여 다음 주차 연결 또는 실무 의미를 설명
+- **수식:** KaTeX 문법 사용. inline: `$...$`, block: `$$...$$`. 텍스트 수식(`SUM_i`, `x^2`) 금지
+- **section_refs:** 각 질문에 관련 MDX 섹션 참조를 포함. MDX 콘텐츠의 heading을 읽어 github-slugger 규칙(한글 유지, 공백→하이픈, 소문자)으로 heading id를 파싱하여 매핑
 - --type 필터가 있으면 해당 유형만 생성
 - --append 모드면 기존 질문과 중복되지 않는 것만 생성
 
@@ -79,10 +82,17 @@ questions:
     difficulty: intermediate
     topics:
       - "{topic_id}"
-    answer: "답변 2-3문장"
+    section_refs:
+      - slug: "{mdx_file_slug}"
+        week: N
+        heading: "{heading-id}"
+        label: "카드에 표시할 텍스트"
+    answer: |
+      답변 5-7문장. KaTeX 수식 사용: $inline$ 또는 $$block$$.
+      마지막 문장은 "**왜 중요한가:**"로 시작.
     sources:
       - "{cite_id}"
-    key_insight: "핵심 통찰 1줄"
+    key_insight: "핵심 통찰 1줄 (KaTeX 수식 사용 가능)"
 ```
 
 ## Step 4: Quality Review
