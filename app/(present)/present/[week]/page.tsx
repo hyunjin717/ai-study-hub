@@ -1,7 +1,8 @@
 import fs from 'fs'
 import path from 'path'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
-import { loadCurriculumGraph, loadQA } from '@/lib/load-content'
+import { loadCurriculumGraph, loadQA, loadLecturePlan } from '@/lib/load-content'
 import { SlidePresenter } from '@/components/slides/SlidePresenter'
 import type { SlideMetadataRaw } from '@/lib/load-content'
 
@@ -36,22 +37,31 @@ export default async function PresentWeekPage({ params }: Props) {
 
   if (mdxComponents.length === 0) notFound()
 
-  // Load week-level slide metadata
+  // Load LecturePlan (new system, priority)
+  const lecturePlan = loadLecturePlan(week)
+
+  // Load legacy slide metadata (fallback)
   let metadata: SlideMetadataRaw | null = null
-  try {
-    const jsonPath = path.join(process.cwd(), 'content', 'slides', `week-${week}.json`)
-    if (fs.existsSync(jsonPath)) {
-      metadata = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))
-    }
-  } catch { /* no metadata */ }
+  if (!lecturePlan) {
+    try {
+      const jsonPath = path.join(process.cwd(), 'content', 'slides', `week-${week}.json`)
+      if (fs.existsSync(jsonPath)) {
+        metadata = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))
+      }
+    } catch { /* no metadata */ }
+  }
 
   const qa = loadQA(week)
 
   // Stale check
   let isStale = false
   try {
-    const jsonPath = path.join(process.cwd(), 'content', 'slides', `week-${week}.json`)
-    if (fs.existsSync(jsonPath)) {
+    // Check LecturePlan staleness
+    const lecturePath = path.join(process.cwd(), 'content', 'lectures', `week-${week}.json`)
+    const slidePath = path.join(process.cwd(), 'content', 'slides', `week-${week}.json`)
+    const jsonPath = fs.existsSync(lecturePath) ? lecturePath : (fs.existsSync(slidePath) ? slidePath : null)
+
+    if (jsonPath) {
       const jsonMtime = fs.statSync(jsonPath).mtimeMs
       for (const topic of weekTopics) {
         const mdxPath = path.join(process.cwd(), 'content', 'weeks', `week-${week}`, `${topic.slug}.mdx`)
@@ -64,14 +74,23 @@ export default async function PresentWeekPage({ params }: Props) {
   } catch { /* ignore */ }
 
   return (
-    <SlidePresenter metadata={metadata} qa={qa} week={week} topic={`week-${week}`} isStale={isStale}>
-      {mdxComponents.map(({ slug, label, Component }) => (
-        <div key={slug} data-topic-boundary={slug}>
-          <h1 className="slide-topic-title">{label}</h1>
-          <Component />
-        </div>
-      ))}
-    </SlidePresenter>
+    <Suspense fallback={null}>
+      <SlidePresenter
+        metadata={metadata}
+        lecturePlan={lecturePlan}
+        qa={qa}
+        week={week}
+        topic={`week-${week}`}
+        isStale={isStale}
+      >
+        {mdxComponents.map(({ slug, label, Component }) => (
+          <div key={slug} data-topic-boundary={slug}>
+            <h1 className="slide-topic-title">{label}</h1>
+            <Component />
+          </div>
+        ))}
+      </SlidePresenter>
+    </Suspense>
   )
 }
 

@@ -1,23 +1,44 @@
 'use client'
 
 import { useRef, useState, useEffect, useCallback, type ReactNode } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { SlideControls } from './SlideControls'
 import { QAPanel } from './QAPanel'
 import { ConnectionMap } from './ConnectionMap'
+import { SlideLayout_Title } from './layouts/SlideLayout_Title'
+import { SlideLayout_Concept } from './layouts/SlideLayout_Concept'
+import { SlideLayout_Diagram } from './layouts/SlideLayout_Diagram'
+import { SlideLayout_Comparison } from './layouts/SlideLayout_Comparison'
+import { SlideLayout_Summary } from './layouts/SlideLayout_Summary'
 import type { SlideMetadataRaw, QAEntry } from '@/lib/load-content'
+import type { LecturePlan, SlidePlan } from '@/lib/lecture-types'
 
 interface SlidePresenterProps {
   children: ReactNode
   metadata: SlideMetadataRaw | null
+  lecturePlan: LecturePlan | null
   qa: QAEntry[]
   week: number
   topic: string
   isStale?: boolean
 }
 
-export function SlidePresenter({ children, metadata, qa, week, topic, isStale }: SlidePresenterProps) {
+function renderLecturePlanSlide(slide: SlidePlan) {
+  switch (slide.layout) {
+    case 'title': return <SlideLayout_Title slide={slide} />
+    case 'concept': return <SlideLayout_Concept slide={slide} />
+    case 'diagram': return <SlideLayout_Diagram slide={slide} />
+    case 'comparison': return <SlideLayout_Comparison slide={slide} />
+    case 'summary': return <SlideLayout_Summary slide={slide} />
+  }
+}
+
+export function SlidePresenter({ children, metadata, lecturePlan, qa, week, topic, isStale }: SlidePresenterProps) {
   const contentRef = useRef<HTMLDivElement>(null)
-  const [currentSlide, setCurrentSlide] = useState(0)
+  const searchParams = useSearchParams()
+  const initialSlide = parseInt(searchParams.get('slide') || '0', 10)
+
+  const [currentSlide, setCurrentSlide] = useState(Math.max(0, initialSlide))
   const [totalSlides, setTotalSlides] = useState(0)
   const [showQA, setShowQA] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -26,16 +47,31 @@ export function SlidePresenter({ children, metadata, qa, week, topic, isStale }:
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const channelRef = useRef<BroadcastChannel | null>(null)
   const slideCountRef = useRef(0)
+  const lecturePlanRef = useRef(lecturePlan)
 
-  // Determine if we use metadata-driven slides or MDX fallback
-  const hasMetadata = metadata && metadata.sections.length > 0
+  // Mode detection
+  const hasLecturePlan = lecturePlan && lecturePlan.topics.length > 0
+  const hasMetadata = !hasLecturePlan && metadata && metadata.sections.length > 0
+
+  // LecturePlan: flatten all slides across topics
+  const allLPSlides = hasLecturePlan
+    ? lecturePlan.topics.flatMap(t => t.slides)
+    : []
+
   const sections = hasMetadata ? metadata.sections : []
-  const hasConnectionSlide = metadata?.connections?.nextWeek ? 1 : 0
+  const hasConnectionSlide = hasLecturePlan
+    ? (lecturePlan.closing.nextWeek ? 1 : 0)
+    : (metadata?.connections?.nextWeek ? 1 : 0)
 
   // Calculate total slides
   useEffect(() => {
-    if (hasMetadata) {
-      // Metadata mode: each section = 1 slide + optional connection slide
+    if (hasLecturePlan) {
+      const count = allLPSlides.length + hasConnectionSlide
+      slideCountRef.current = count
+      setTotalSlides(count)
+      setCurrentSlide(prev => Math.min(prev, count - 1))
+      setReady(true)
+    } else if (hasMetadata) {
       const count = sections.length + hasConnectionSlide
       slideCountRef.current = count
       setTotalSlides(count)
@@ -77,11 +113,11 @@ export function SlidePresenter({ children, metadata, qa, week, topic, isStale }:
         }
       })
     }
-  }, [hasMetadata, sections.length, hasConnectionSlide])
+  }, [hasLecturePlan, hasMetadata, allLPSlides.length, sections.length, hasConnectionSlide])
 
   // Fallback mode: update visibility
   useEffect(() => {
-    if (hasMetadata) return
+    if (hasLecturePlan || hasMetadata) return
     const container = contentRef.current
     if (!container) return
 
@@ -97,26 +133,48 @@ export function SlidePresenter({ children, metadata, qa, week, topic, isStale }:
       )
       div.style.display = hasVisible ? '' : 'none'
     })
-  }, [currentSlide, hasMetadata])
+  }, [currentSlide, hasLecturePlan, hasMetadata])
 
-  // BroadcastChannel
+  // BroadcastChannel with handshake
   useEffect(() => {
     try {
       channelRef.current = new BroadcastChannel(`slide-sync-${week}-${topic}`)
+      // Listen for 'ready' from speaker view
+      channelRef.current.onmessage = (e: MessageEvent) => {
+        if (e.data?.type === 'ready' && lecturePlanRef.current) {
+          channelRef.current?.postMessage({
+            type: 'init',
+            lecturePlan: lecturePlanRef.current,
+            index: currentSlide,
+            total: slideCountRef.current,
+            timestamp: Date.now(),
+          })
+        }
+      }
     } catch { /* not supported */ }
     return () => { channelRef.current?.close() }
   }, [week, topic])
 
-  // Broadcast on slide change
+  // Broadcast on slide change (index only)
   useEffect(() => {
-    channelRef.current?.postMessage({
-      type: 'slide-change',
-      index: currentSlide,
-      total: slideCountRef.current,
-      metadata,
-      timestamp: Date.now(),
-    })
-  }, [currentSlide, metadata])
+    if (hasLecturePlan) {
+      channelRef.current?.postMessage({
+        type: 'slide-change',
+        index: currentSlide,
+        total: slideCountRef.current,
+        timestamp: Date.now(),
+      })
+    } else {
+      // Legacy mode: send metadata
+      channelRef.current?.postMessage({
+        type: 'slide-change',
+        index: currentSlide,
+        total: slideCountRef.current,
+        metadata,
+        timestamp: Date.now(),
+      })
+    }
+  }, [currentSlide, hasLecturePlan, metadata])
 
   // Navigation
   const goNext = useCallback(() => {
@@ -173,26 +231,57 @@ export function SlidePresenter({ children, metadata, qa, week, topic, isStale }:
   }, [resetIdle])
 
   // Current state
-  const isConnectionSlide = ready && metadata?.connections?.nextWeek && currentSlide === totalSlides - 1
+  const isConnectionSlide = ready && currentSlide === totalSlides - 1 && hasConnectionSlide > 0
+
+  // Legacy metadata mode helpers
   const currentSection = hasMetadata ? sections[currentSlide] : null
   const currentImage = currentSection?.image?.path
 
-  // Metadata-driven slide content
   const renderMetadataSlide = () => {
     if (!currentSection) return null
+    const bullets = currentSection.bullets
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <h2 style={{ fontSize: '36px', fontWeight: 700, margin: 0, lineHeight: 1.3 }}>
           {currentSection.heading}
         </h2>
-        {currentSection.type === 'summary' && !currentImage && (
+        {currentSection.type === 'summary' && !currentImage && !bullets && (
           <div style={{ fontSize: '18px', color: '#a1a1aa', lineHeight: 1.8 }}>
             {currentSection.speakerNote}
           </div>
         )}
+        {bullets && bullets.length > 0 && (
+          <ul style={{
+            listStyle: 'none', padding: 0, margin: 0,
+            display: 'flex', flexDirection: 'column', gap: '16px',
+          }}>
+            {bullets.map((bullet, i) => (
+              <li key={i} style={{
+                fontSize: '22px', lineHeight: 1.6, color: '#d4d4d8',
+                paddingLeft: '24px', position: 'relative',
+              }}>
+                <span style={{
+                  position: 'absolute', left: 0, top: '2px',
+                  color: '#3b82f6', fontWeight: 700,
+                }}>
+                  {currentSection.type === 'summary' ? '—' : '•'}
+                </span>
+                {bullet}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     )
   }
+
+  // Connection data for the closing slide
+  const connectionData = hasLecturePlan
+    ? {
+        keywords: lecturePlan.closing.keywords,
+        nextWeek: lecturePlan.closing.nextWeek,
+      }
+    : metadata?.connections
 
   return (
     <div
@@ -209,15 +298,22 @@ export function SlidePresenter({ children, metadata, qa, week, topic, isStale }:
           background: '#78350f', color: '#fde68a', padding: '6px 16px',
           borderRadius: '8px', fontSize: '13px', zIndex: 70, border: '1px solid #92400e',
         }}>
-          메타데이터 갱신 필요 — npx tsx scripts/gen-slide-meta.ts {week}
+          {hasLecturePlan
+            ? '강의 데이터 갱신 필요 — /gen-lecture ' + week
+            : '메타데이터 갱신 필요 — npx tsx scripts/gen-slide-meta.ts ' + week}
         </div>
       )}
 
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', padding: '48px', paddingBottom: '16px' }}>
-        {isConnectionSlide ? (
-          <ConnectionMap connections={metadata!.connections!} week={week} />
+        {isConnectionSlide && connectionData ? (
+          <ConnectionMap connections={connectionData} week={week} />
+        ) : hasLecturePlan ? (
+          /* LecturePlan mode: layout components */
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            {allLPSlides[currentSlide] && renderLecturePlanSlide(allLPSlides[currentSlide])}
+          </div>
         ) : hasMetadata ? (
-          /* Metadata mode: clean, concise slides */
+          /* Legacy metadata mode */
           <>
             <div style={{
               flex: currentImage ? '0 0 55%' : '1',
@@ -253,8 +349,8 @@ export function SlidePresenter({ children, metadata, qa, week, topic, isStale }:
         )}
       </div>
 
-      {/* Hidden MDX for metadata mode (not rendered but keeps React tree happy) */}
-      {hasMetadata && (
+      {/* Hidden MDX for metadata/lecturePlan mode */}
+      {(hasLecturePlan || hasMetadata) && (
         <div style={{ display: 'none' }}>
           <div ref={contentRef}>{children}</div>
         </div>
