@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 1: ML 기초부터 모델 평가까지</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css">
+<style>
+  :root {
+    --r-background-color: #0f172a;
+    --r-main-color: #e2e8f0;
+    --r-heading-color: #f8fafc;
+    --r-link-color: #60a5fa;
+    --accent: #818cf8;
+    --accent2: #34d399;
+    --accent3: #fbbf24;
+    --surface: rgba(30, 41, 59, 0.8);
+  }
+  .reveal { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 28px; }
+  .reveal h1 { font-size: 2.2em; color: var(--accent); font-weight: 800; }
+  .reveal h2 { font-size: 1.5em; color: var(--accent); font-weight: 700; margin-bottom: 0.4em; }
+  .reveal h3 { font-size: 1.1em; color: var(--accent2); font-weight: 600; }
+  .reveal table { margin: 0.4em auto; border-collapse: collapse; font-size: 0.75em; }
+  .reveal th { background: rgba(129, 140, 248, 0.2); padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal td { padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal .formula-box {
+    background: var(--surface);
+    border-left: 4px solid var(--accent);
+    padding: 0.8em 1.2em;
+    margin: 0.6em 0;
+    border-radius: 0 8px 8px 0;
+    text-align: center;
+    font-size: 1.1em;
+  }
+  .reveal .insight-box {
+    background: rgba(52, 211, 153, 0.1);
+    border-left: 4px solid var(--accent2);
+    padding: 0.6em 1em;
+    margin: 0.6em 0;
+    border-radius: 0 8px 8px 0;
+    font-style: italic;
+  }
+  .reveal .warning-box {
+    background: rgba(251, 191, 36, 0.1);
+    border-left: 4px solid var(--accent3);
+    padding: 0.6em 1em;
+    margin: 0.6em 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .reveal ul { text-align: left; }
+  .reveal li { margin: 0.3em 0; line-height: 1.5; }
+  .reveal .slide-number { font-size: 14px; }
+  .reveal .progress { color: var(--accent); }
+  .flow-diagram { font-family: monospace; font-size: 0.8em; line-height: 1.8; text-align: center; color: var(--accent2); }
+  .badge { display: inline-block; padding: 0.2em 0.6em; border-radius: 4px; font-size: 0.7em; font-weight: 600; }
+  .badge-blue { background: rgba(96, 165, 250, 0.2); color: #60a5fa; }
+  .badge-green { background: rgba(52, 211, 153, 0.2); color: #34d399; }
+  .badge-yellow { background: rgba(251, 191, 36, 0.2); color: #fbbf24; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; text-align: left; }
+  .subtitle { color: #94a3b8; font-size: 0.9em; margin-top: -0.3em; }
+  .reveal img.diagram {
+    max-height: 320px;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    margin: 0.4em auto;
+    display: block;
+  }
+  .reveal img.diagram-sm {
+    max-height: 220px;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    margin: 0.3em auto;
+    display: block;
+  }
+  .reveal img.diagram-lg {
+    max-height: 420px;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    margin: 0.4em auto;
+    display: block;
+  }
+  .img-caption {
+    text-align: center;
+    font-size: 0.6em;
+    color: #64748b;
+    margin-top: -0.2em;
+    margin-bottom: 0.5em;
+  }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- ===== TITLE ===== -->
+<section>
+  <h1>Week 1</h1>
+  <h2 style="color: var(--accent2);">ML 기초부터 모델 평가까지</h2>
+  <p class="subtitle">AI Study Hub &mdash; 6주 AI/ML 커리큘럼</p>
+  <br>
+  <p style="font-size:0.7em; color:#64748b;">
+    AI/ML/DL 관계 &bull; 선형 &amp; 로지스틱 회귀 &bull; 경사하강법<br>
+    데이터 전처리 &bull; Train/Val/Test &bull; 교차 검증
+  </p>
+  <aside class="notes">
+    이번 주에는 AI, ML, DL의 관계를 잡고, 데이터→모델→평가의 전체 파이프라인을 처음부터 끝까지 훑습니다.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 1: AI ⊃ ML ⊃ DL ===== -->
+<section>
+  <h2>AI ⊃ ML ⊃ DL: 큰 그림</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/ai-ml-dl-basics-4.png" class="diagram" alt="AI/ML/DL 동심원">
+      <p class="img-caption">AI ⊃ ML ⊃ DL 포함 관계</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>구분</th><th>핵심</th><th>사람의 역할</th></tr>
+        <tr><td><strong>AI</strong></td><td>기계에 지능 부여</td><td>규칙 설계</td></tr>
+        <tr><td><strong>ML</strong></td><td>데이터에서 패턴 학습</td><td>특징 설계</td></tr>
+        <tr><td><strong>DL</strong></td><td>다층 신경망 학습</td><td>구조만 설계</td></tr>
+      </table>
+      <div class="formula-box">
+        θ* = argmin<sub>θ</sub> L(f(X; θ), Y)
+      </div>
+      <div class="insight-box">ML = <strong>최적화 문제</strong></div>
+    </div>
+  </div>
+  <aside class="notes">
+    마트료시카 인형 비유. AI가 가장 바깥, ML이 중간, DL이 가장 안쪽. 2012 AlexNet 이후 DL 혁명.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 1-2: AI 역사 ===== -->
+<section>
+  <h2>AI의 70년 역사</h2>
+  <img src="../../public/diagrams/week-1/ai-ml-dl-basics-1.png" class="diagram-lg" alt="AI 역사 타임라인">
+  <p class="img-caption">1956 다트머스 회의 → AI 겨울 → 2012 딥러닝 혁명</p>
+  <div class="insight-box">
+    두 번의 <strong>AI 겨울</strong>(1974~80, 1987~93)을 거쳐,<br>
+    2012년 AlexNet의 ImageNet 압도적 우승으로 <strong>딥러닝 혁명</strong> 시작
+  </div>
+  <aside class="notes">
+    다트머스 회의에서 "한 여름이면 기계에 지능을 넣을 수 있다"고 낙관했지만 현실은 달랐습니다.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 2: 학습 패러다임 ===== -->
+<section>
+  <h2>학습 패러다임 4가지</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/supervised-learning-flow.png" class="diagram-sm" alt="지도학습 흐름">
+      <p class="img-caption">지도학습: 입력+레이블 → 모델</p>
+      <table style="font-size:0.7em;">
+        <tr><th>패러다임</th><th>정답</th><th>대표</th></tr>
+        <tr><td><span class="badge badge-blue">지도학습</span></td><td>필요</td><td>스팸 필터</td></tr>
+        <tr><td><span class="badge badge-green">비지도</span></td><td>불필요</td><td>군집화</td></tr>
+        <tr><td><span class="badge badge-yellow">강화학습</span></td><td>보상</td><td>AlphaGo</td></tr>
+        <tr><td><span class="badge badge-blue">자기지도</span></td><td>자체생성</td><td>GPT</td></tr>
+      </table>
+    </div>
+    <div>
+      <img src="../../public/diagrams/week-1/reinforcement-learning-loop.png" class="diagram-sm" alt="강화학습 루프">
+      <p class="img-caption">강화학습: Agent-Environment 루프</p>
+      <img src="../../public/diagrams/week-1/chatgpt-training-pipeline.png" class="diagram-sm" alt="ChatGPT 파이프라인">
+      <p class="img-caption">ChatGPT = 자기지도 + 지도 + 강화</p>
+    </div>
+  </div>
+  <aside class="notes">
+    현대 AI는 단일 패러다임이 아닙니다. ChatGPT는 세 패러다임을 결합합니다.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 2-2: DL vs ML ===== -->
+<section>
+  <h2>ML vs DL: 언제 무엇을?</h2>
+  <img src="../../public/diagrams/week-1/ai-ml-dl-basics-3.png" class="diagram" alt="데이터 양 vs 성능">
+  <p class="img-caption">데이터가 많아질수록 DL이 전통 ML을 추월</p>
+  <div class="two-col">
+    <div class="insight-box">
+      <strong>전통 ML 선택:</strong><br>
+      데이터 적거나 정형<br>
+      해석 가능성 필요
+    </div>
+    <div class="insight-box">
+      <strong>DL 선택:</strong><br>
+      대규모 비정형<br>
+      이미지, 텍스트, 음성
+    </div>
+  </div>
+  <aside class="notes">
+    "항상 DL이 최고"가 아닙니다. 의료 진단처럼 설명이 필요한 경우 전통 ML이 적합합니다.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 3: 전통 vs ML ===== -->
+<section>
+  <h2>전통 프로그래밍 vs 머신러닝</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/traditional-vs-ml-12.png" class="diagram-sm" alt="전통 프로그래밍">
+      <p class="img-caption">전통: Rules + Data → Output</p>
+      <ul style="font-size:0.85em;">
+        <li>사람이 규칙 작성</li>
+        <li>명확하고 설명 가능</li>
+        <li>규칙 폭발 시 유지보수 불가</li>
+      </ul>
+    </div>
+    <div>
+      <img src="../../public/diagrams/week-1/traditional-vs-ml-13.png" class="diagram-sm" alt="머신러닝">
+      <p class="img-caption">ML: Data + Output → Model</p>
+      <ul style="font-size:0.85em;">
+        <li>데이터에서 규칙 학습</li>
+        <li>복잡한 패턴 자동 발견</li>
+        <li>데이터 의존, 블랙박스</li>
+      </ul>
+    </div>
+  </div>
+  <div class="warning-box">
+    <strong>ML이 부적합:</strong> 데이터 부족 / 설명 필요 / 규칙이 명확할 때
+  </div>
+  <aside class="notes">
+    스팸 필터 예시. 전통 방식은 규칙 수백 개로 폭발. ML은 패턴을 자동 학습하지만 만능은 아님.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 4: 전처리 ===== -->
+<section>
+  <h2>데이터 전처리</h2>
+  <p class="subtitle">"Garbage In, Garbage Out" — 프로젝트 시간의 60~80%</p>
+  <img src="../../public/diagrams/week-1/preprocessing-5.png" class="diagram" alt="전처리 파이프라인">
+  <p class="img-caption">Raw Data → 결측치 → 스케일링 → 인코딩 → 분할</p>
+  <div class="two-col" style="font-size:0.85em;">
+    <div>
+      <h3>결측치 처리</h3>
+      <ul>
+        <li>&lt; 5%: 행 삭제</li>
+        <li>5~30%: 중앙값 대체</li>
+        <li>&gt; 70%: 열 삭제</li>
+      </ul>
+    </div>
+    <div>
+      <h3>스케일링</h3>
+      <ul>
+        <li>Min-Max → [0,1]</li>
+        <li>Z-Score → 평균0, σ=1</li>
+        <li>Robust → 이상치 강건</li>
+      </ul>
+      <small>경사하강법/거리 기반: <strong>필수</strong> | 트리: 불필요</small>
+    </div>
+  </div>
+  <aside class="notes">
+    집 가격 예측에서 방 개수(1~10)와 면적(20~300)이 있으면 모델은 면적에 과도하게 영향받음.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 4-2: 스케일링 & 인코딩 ===== -->
+<section>
+  <h2>스케일링 비교 & 인코딩</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/normalization-comparison.png" class="diagram" alt="스케일링 비교">
+      <p class="img-caption">Min-Max vs Z-Score 변환 결과</p>
+    </div>
+    <div>
+      <img src="../../public/diagrams/week-1/one-hot-encoding.png" class="diagram" alt="원-핫 인코딩">
+      <p class="img-caption">원-핫 인코딩: 범주 → 이진 벡터</p>
+    </div>
+  </div>
+  <div class="two-col" style="font-size:0.85em;">
+    <div>
+      <strong>레이블 인코딩:</strong> 순서 있는 범주<br>
+      <small>(학력: 초=0, 중=1, 고=2, 대=3)</small>
+    </div>
+    <div>
+      <strong>원-핫 인코딩:</strong> 순서 없는 범주<br>
+      <small>(혈액형: A=[1,0,0,0], B=[0,1,0,0]...)</small>
+    </div>
+  </div>
+  <aside class="notes">
+    레이블 인코딩은 순서가 있을 때만. 혈액형에 쓰면 모델이 O>B>A 순서를 읽어버림.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 4-3: 데이터 누수 ===== -->
+<section>
+  <h2>데이터 누수 — 가장 치명적인 실수</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color:#ef4444;">❌ 잘못된 순서</h3>
+      <ol style="font-size:0.85em;">
+        <li>전체 데이터로 fit</li>
+        <li>데이터 분할</li>
+        <li>→ 테스트 정보 <strong>누출!</strong></li>
+      </ol>
+    </div>
+    <div>
+      <h3 style="color:#22c55e;">✅ 올바른 순서</h3>
+      <ol style="font-size:0.85em;">
+        <li>데이터 분할</li>
+        <li>학습 데이터에서만 fit</li>
+        <li>모든 데이터에 transform</li>
+      </ol>
+    </div>
+  </div>
+  <br>
+  <div class="insight-box">
+    <code>sklearn.pipeline.Pipeline</code>으로 전처리~모델을 묶으면 누수 자동 방지
+  </div>
+  <aside class="notes">
+    시험 답지를 미리 본 것과 같은 상황. Pipeline 사용이 실무에서 필수.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 5: 선형 회귀 ===== -->
+<section>
+  <h2>선형 회귀 — ML의 Hello World</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/regression-7.png" class="diagram" alt="선형 회귀">
+      <p class="img-caption">데이터를 가장 잘 설명하는 직선 찾기</p>
+    </div>
+    <div>
+      <div class="formula-box">ŷ = W<sup>T</sup>X + b</div>
+      <h3>손실 함수: MSE</h3>
+      <div class="formula-box">MSE = (1/n) Σ (ŷᵢ − yᵢ)²</div>
+      <h3>왜 제곱?</h3>
+      <ul style="font-size:0.8em;">
+        <li>양수/음수 상쇄 방지</li>
+        <li>매끄럽게 <strong>미분 가능</strong></li>
+        <li>큰 오차에 <strong>강한 벌칙</strong></li>
+        <li>정규분포 MLE와 동치</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">
+    고등학교 일차함수와 구조가 같지만, 기울기와 절편을 데이터로부터 자동으로 찾는다는 차이.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 6: 로지스틱 회귀 ===== -->
+<section>
+  <h2>로지스틱 회귀 — 확률로 분류</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/regression-8.png" class="diagram-sm" alt="선형 회귀로 분류 문제">
+      <p class="img-caption">선형 회귀 → 출력이 0~1 벗어남</p>
+      <img src="../../public/diagrams/week-1/sigmoid-function.png" class="diagram-sm" alt="시그모이드">
+      <p class="img-caption">시그모이드: 어떤 값이든 0~1로 변환</p>
+    </div>
+    <div>
+      <div class="formula-box">σ(z) = 1 / (1 + e<sup>-z</sup>)</div>
+      <h3>Cross-Entropy 손실</h3>
+      <div class="formula-box" style="font-size:0.85em;">L = −(1/n) Σ [ y·log(ŷ) + (1−y)·log(1−ŷ) ]</div>
+      <table style="font-size:0.75em;">
+        <tr><th></th><th>MSE+Sigmoid</th><th>CE</th></tr>
+        <tr><td>형태</td><td>비볼록 (갇힘)</td><td><strong>볼록</strong></td></tr>
+        <tr><td>기울기</td><td>소실</td><td><strong>틀릴수록 큼</strong></td></tr>
+      </table>
+    </div>
+  </div>
+  <aside class="notes">
+    정보이론에서 온 개념. 정답이 1인데 0에 가깝게 예측하면 -log(0)으로 손실 폭발.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 7: 두 모델 비교 ===== -->
+<section>
+  <h2>선형 vs 로지스틱 & 신경망 연결</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/linear-vs-logistic.png" class="diagram" alt="선형 vs 로지스틱">
+      <p class="img-caption">출력 범위와 활성화 함수의 차이</p>
+    </div>
+    <div>
+      <table style="font-size:0.75em;">
+        <tr><th>구분</th><th>선형</th><th>로지스틱</th></tr>
+        <tr><td>문제</td><td>회귀</td><td>분류</td></tr>
+        <tr><td>출력</td><td>(−∞,+∞)</td><td>(0,1)</td></tr>
+        <tr><td>활성화</td><td>없음</td><td>시그모이드</td></tr>
+        <tr><td>손실</td><td>MSE</td><td>CE</td></tr>
+        <tr><td><strong>기울기</strong></td><td><strong>(ŷ−y)·x</strong></td><td><strong>(ŷ−y)·x</strong></td></tr>
+      </table>
+      <div class="insight-box" style="font-size:0.85em;">
+        기울기 동일! → 둘 다 <strong>지수족</strong>(GLM)<br>
+        MLE 원리로 통합
+      </div>
+    </div>
+  </div>
+  <div class="warning-box">
+    <strong>뉴런 1개</strong>: z=w·x+b → a=σ(z) → L=CE(a,y) = <strong>로지스틱 회귀</strong> → 쌓으면 <strong>신경망</strong>
+  </div>
+  <aside class="notes">
+    z = w·x + b → a = σ(z) → L = CE(a, y). 이것이 뉴런 하나이자 로지스틱 회귀.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 7-2: XOR과 비선형 ===== -->
+<section>
+  <h2>선형 모델의 한계 → 신경망</h2>
+  <img src="../../public/diagrams/week-1/regression-11.png" class="diagram" alt="XOR 문제와 비선형">
+  <p class="img-caption">XOR 문제: 직선 하나로 분리 불가 → 비선형 결정 경계 필요</p>
+  <div class="insight-box" style="text-align:center; font-size:1.1em;">
+    선형 모델은 직선/평면만 학습 가능<br>
+    → 비선형 활성화 함수 + 여러 층 = <strong>신경망</strong><br>
+    → <strong>보편 근사 정리</strong>: 어떤 함수든 근사 가능
+  </div>
+  <aside class="notes">
+    이것이 Week 2의 핵심 주제입니다. 뉴런을 쌓아 비선형 문제를 해결합니다.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 8: 경사하강법 ===== -->
+<section>
+  <h2>경사하강법 (Gradient Descent)</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/gradient-descent.png" class="diagram" alt="경사하강법">
+      <p class="img-caption">3D 손실 곡면에서 최저점으로 이동</p>
+    </div>
+    <div>
+      <div class="formula-box" style="font-size:1.3em;">
+        w ← w − α · ∂L/∂w
+      </div>
+      <p style="font-size:0.85em;">"기울기의 <strong>반대 방향</strong>으로 이동"</p>
+      <table style="font-size:0.75em;">
+        <tr><th>변형</th><th>데이터</th><th>특징</th></tr>
+        <tr><td>Batch</td><td>전체 N</td><td>안정, 느림</td></tr>
+        <tr><td>SGD</td><td>1개</td><td>빠름, 불안정</td></tr>
+        <tr><td><strong>Mini-batch</strong></td><td>32~256</td><td>GPU 최적, <strong>표준</strong></td></tr>
+      </table>
+    </div>
+  </div>
+  <h3>옵티마이저 진화</h3>
+  <div class="flow-diagram">
+    SGD → Momentum → AdaGrad → RMSProp → <strong>Adam</strong> → AdamW
+  </div>
+  <div class="insight-box" style="font-size:0.85em;">
+    <strong>Adam</strong> = Momentum + RMSProp → 딥러닝 기본 | <strong>AdamW</strong> → Transformer/LLM 표준
+  </div>
+  <aside class="notes">
+    산에서 눈 감고 내려가는 비유. 학습률이 가장 중요. 너무 크면 발산, 너무 작으면 수렴 느림.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 9: 정규화 ===== -->
+<section>
+  <h2>정규화 — 과적합 방지</h2>
+  <div class="two-col">
+    <div>
+      <h3>L2 (Ridge)</h3>
+      <div class="formula-box">L = L<sub>data</sub> + λΣw<sub>i</sub>²</div>
+      <p>모든 가중치 <strong>균등 축소</strong></p>
+    </div>
+    <div>
+      <h3>L1 (Lasso)</h3>
+      <div class="formula-box">L = L<sub>data</sub> + λΣ|w<sub>i</sub>|</div>
+      <p>불필요한 가중치 → <strong>0</strong><br>(자동 피처 선택)</p>
+    </div>
+  </div>
+  <br>
+  <div class="insight-box">
+    큰 가중치 = 입력 변화에 <strong>예민한</strong> 모델<br>
+    → 정규화로 가중치를 작게 유지 → 부드러운 패턴만 학습
+  </div>
+  <aside class="notes">
+    L2는 모든 피처가 중요할 때, L1은 피처 선택이 필요할 때. 2주차에서 드롭아웃, 배치 정규화로 확장.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 10: Train/Val/Test ===== -->
+<section>
+  <h2>Train / Validation / Test 분리</h2>
+  <img src="../../public/diagrams/week-1/train-val-test-14.png" class="diagram" alt="Train/Val/Test">
+  <p class="img-caption">교과서(Training) / 모의고사(Validation) / 수능(Test)</p>
+  <table>
+    <tr><th>역할</th><th>비유</th><th>목적</th><th>사용 횟수</th></tr>
+    <tr><td><strong>Training</strong></td><td>📚 교과서</td><td>가중치 학습</td><td>매 에폭</td></tr>
+    <tr><td><strong>Validation</strong></td><td>📝 모의고사</td><td>HP 튜닝</td><td>반복 사용</td></tr>
+    <tr><td><strong>Test</strong></td><td>🎓 수능</td><td>최종 평가</td><td><strong>딱 1번!</strong></td></tr>
+  </table>
+  <aside class="notes">
+    수능 비유. 학습 데이터로 평가하면 과적합 감지 불가. Test는 반드시 1회만.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 10-2: 과적합 탐지 ===== -->
+<section>
+  <h2>과적합 탐지: 학습 곡선</h2>
+  <img src="../../public/diagrams/week-1/train-val-test-15.png" class="diagram" alt="학습 곡선">
+  <p class="img-caption">Training Loss ↓ but Validation Loss ↑ → 과적합 시작!</p>
+  <div class="two-col" style="font-size:0.85em;">
+    <div class="insight-box">
+      <strong>✅ 정상</strong><br>
+      Train Loss ↓ &amp; Val Loss ↓<br>
+      <small>함께 하강 → 일반적 패턴 학습 중</small>
+    </div>
+    <div class="warning-box">
+      <strong>⚠️ 과적합</strong><br>
+      Train Loss ↓ but Val Loss ↑<br>
+      <small>→ <strong>Early Stopping!</strong></small>
+    </div>
+  </div>
+  <aside class="notes">
+    Validation Loss가 올라가면 모델이 학습 데이터의 노이즈를 외우기 시작한 것. 이해 대신 암기.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 11: 교차 검증 ===== -->
+<section>
+  <h2>교차 검증 (Cross-Validation)</h2>
+  <div class="two-col">
+    <div>
+      <img src="../../public/diagrams/week-1/k-fold-cross-validation.png" class="diagram" alt="K-Fold CV">
+      <p class="img-caption">K-Fold: 모든 데이터가 1번씩 검증</p>
+    </div>
+    <div>
+      <div class="warning-box" style="font-size:0.85em;">
+        고정 분할 1회 → <strong>운에 좌우됨</strong><br>
+        K-Fold → <strong>안정적 성능 추정</strong>
+      </div>
+      <table style="font-size:0.7em;">
+        <tr><th>방법</th><th>핵심</th><th>사용</th></tr>
+        <tr><td><strong>K-Fold</strong></td><td>K등분 돌려쓰기</td><td>대부분</td></tr>
+        <tr><td><strong>Stratified</strong></td><td>클래스 비율 보존</td><td>분류 기본</td></tr>
+        <tr><td><strong>LOO</strong></td><td>1건 빼고 학습</td><td>≤50건</td></tr>
+        <tr><td><strong>TimeSeries</strong></td><td>미래 누출 차단</td><td>시계열</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="insight-box">
+    전처리는 <strong>각 폴드 안에서 독립적으로</strong> → <code>Pipeline</code> 필수
+  </div>
+  <aside class="notes">
+    K=5 또는 10이 표준. 시계열은 반드시 Time Series Split.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 11-2: Time Series Split ===== -->
+<section>
+  <h2>Time Series Split</h2>
+  <img src="../../public/diagrams/week-1/cross-validation-4.png" class="diagram-lg" alt="Time Series Split">
+  <p class="img-caption">학습 윈도우 확장 — 절대 미래 데이터가 학습에 들어가지 않음</p>
+  <div class="warning-box">
+    시계열에 일반 K-Fold 사용 → 2024년으로 학습, 2023년으로 검증 → <strong>미래로 과거 예측</strong><br>
+    → 비현실적으로 높은 성능. 반드시 <strong>Time Series Split</strong> 사용!
+  </div>
+  <aside class="notes">
+    주가 예측에서 일반 K-Fold를 쓰면 미래 정보가 학습에 흘러들어가 성능이 부풀려짐.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 12: 마무리 ===== -->
+<section>
+  <h2>Week 1 핵심 연결 맵</h2>
+  <div class="flow-diagram" style="font-size:0.9em; line-height:2;">
+    AI/ML/DL 개념<br>
+    ↓ "왜 ML이 필요한가?"<br>
+    전통 프로그래밍 vs ML<br>
+    ↓ "데이터를 모델에 넣으려면?"<br>
+    데이터 전처리<br>
+    ↓ "가장 기본적인 모델은?"<br>
+    회귀 (선형 → 로지스틱 → 경사하강법)<br>
+    ↓ "진짜 잘하는지 어떻게 아나?"<br>
+    데이터 분리 &amp; 교차 검증<br>
+    <span style="color: var(--accent3);">↓ Week 2: 신경망으로!</span>
+  </div>
+  <aside class="notes">
+    뉴런 하나 = 로지스틱 회귀 → 여러 층 = 신경망. 경사하강법 → 역전파. L1/L2 → 드롭아웃.
+  </aside>
+</section>
+
+<!-- ===== SLIDE 13: Week 2 예고 ===== -->
+<section>
+  <h2>Week 2 예고</h2>
+  <table>
+    <tr><th>이번 주</th><th></th><th>다음 주</th></tr>
+    <tr><td>뉴런 1개 = 로지스틱 회귀</td><td>→</td><td>여러 층 = <strong>신경망</strong></td></tr>
+    <tr><td>경사하강법</td><td>→</td><td><strong>역전파</strong></td></tr>
+    <tr><td>L1/L2 정규화</td><td>→</td><td><strong>드롭아웃, 배치 정규화</strong></td></tr>
+    <tr><td>Cross-Entropy</td><td>→</td><td>다양한 <strong>손실 함수</strong></td></tr>
+  </table>
+  <br>
+  <div class="insight-box" style="text-align:center; font-size:1.2em;">
+    "선형 모델의 한계를 비선형 활성화 함수로 극복한 것이 신경망"
+  </div>
+  <br>
+  <h2 style="color: var(--accent2);">감사합니다</h2>
+  <p>Q&A</p>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script>
+Reveal.initialize({
+  hash: true,
+  slideNumber: 'c/t',
+  showSlideNumber: 'all',
+  transition: 'slide',
+  transitionSpeed: 'default',
+  plugins: [RevealNotes],
+  width: 1280,
+  height: 720,
+  margin: 0.06
+});
+</script>
+</body>
+</html>
