@@ -10,7 +10,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import fs from 'fs'
 import path from 'path'
 import yaml from 'js-yaml'
-import { SlideMetadataSchema } from '../lib/slide-types'
+import { SlideMetadataSchema } from '../../lib/slide-types'
 
 const MODEL = 'claude-sonnet-4-20250514'
 const MAX_TOKENS = 8192

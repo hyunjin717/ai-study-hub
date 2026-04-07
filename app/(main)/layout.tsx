@@ -21,11 +21,11 @@ export default function MainLayout({
           </span>
           <nav className="ml-auto flex gap-1 text-sm">
             <a
-              href="/"
+              href="/map"
               className="px-3 py-1.5 rounded-md transition-colors font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
               style={{ color: 'var(--muted)' }}
             >
-              지도
+              개념 지도
             </a>
             <a
               href="/questions"

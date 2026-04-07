@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { loadCurriculumGraph, loadQA } from '@/lib/load-content'
 import { QAAccordion } from '@/components/QAAccordion'
+import { WeekConnectionMap } from '@/components/WeekConnectionMap'
 
 interface Props {
   params: Promise<{ weekNum: string }>
@@ -51,6 +52,16 @@ export default async function WeekPage({ params }: Props) {
           {topics.length}개 토픽 · {topics.filter((t) => t.required).length}개 필수
         </p>
       </div>
+
+      {/* Connection Map */}
+      {graph.conceptBridges && graph.conceptBridges.length > 0 && (
+        <WeekConnectionMap
+          currentWeek={week}
+          nodes={graph.nodes}
+          conceptBridges={graph.conceptBridges}
+          domains={graph.domains}
+        />
+      )}
 
       {/* Topics */}
       <section className="mb-10">

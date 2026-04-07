@@ -249,3 +249,39 @@
   definition: 다음 토큰을 예측하는 Decoder-only 트랜스포머 모델. 텍스트 생성에 특화
   weeks: [6]
   related: [transformer, bert]
+
+- id: entropy
+  term: 엔트로피 (Entropy)
+  definition: 확률 분포의 불확실성(평균적 놀라움)을 정량화한 값. 정보이론의 핵심 개념으로, 분포가 균일할수록 엔트로피가 높다.
+  weeks: [1, 2]
+  related: [cross-entropy, loss-function]
+
+- id: cross-entropy
+  term: 크로스 엔트로피 (Cross-Entropy)
+  definition: 실제 분포와 예측 분포를 교차하여 측정한 평균 놀라움. 분류 문제의 표준 손실 함수로, 예측이 실제와 가까울수록 값이 작아진다.
+  weeks: [1, 2]
+  related: [entropy, loss-function, kl-divergence]
+
+- id: mle
+  term: 최대우도추정 (Maximum Likelihood Estimation, MLE)
+  definition: 관측된 데이터가 나올 확률(우도)을 최대화하는 파라미터를 찾는 통계 기법. MSE(가우시안 가정)와 Cross-Entropy(베르누이 가정)의 공통 이론적 기반.
+  weeks: [1, 2]
+  related: [loss-function, cross-entropy]
+
+- id: kl-divergence
+  term: KL 발산 (Kullback-Leibler Divergence)
+  definition: 두 확률 분포가 얼마나 다른지를 측정하는 비대칭적 지표. Cross-Entropy에서 Entropy를 빼면 KL 발산이 된다.
+  weeks: [1]
+  related: [entropy, cross-entropy]
+
+- id: odds-ratio
+  term: 오즈비 (Odds Ratio)
+  definition: 어떤 사건이 발생할 확률과 발생하지 않을 확률의 비율 p/(1-p). 로지스틱 회귀에서 시그모이드 함수의 통계적 배경.
+  weeks: [1]
+  related: [logistic-regression, logit, sigmoid]
+
+- id: logit
+  term: 로짓 (Logit)
+  definition: 오즈비에 로그를 취한 값 log(p/(1-p)). 범위가 음의 무한대에서 양의 무한대이며, 시그모이드 함수의 역함수다.
+  weeks: [1]
+  related: [odds-ratio, sigmoid, logistic-regression]

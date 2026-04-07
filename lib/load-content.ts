@@ -49,6 +49,13 @@ export interface CurriculumEdge {
   target: string
 }
 
+export interface ConceptBridge {
+  source: string
+  target: string
+  concept: string
+  how: string
+}
+
 export interface DomainInfo {
   id: string
   label: string
@@ -63,6 +70,7 @@ export interface CurriculumGraph {
   domainEdges: CurriculumEdge[]
   nodes: CurriculumNode[]
   edges: CurriculumEdge[]
+  conceptBridges?: ConceptBridge[]
 }
 
 function loadYaml<T>(filename: string): T {

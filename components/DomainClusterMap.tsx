@@ -94,9 +94,10 @@ function TopicItem({ node, completed, isCurrent, domainColor }: {
   )
 }
 
-function DomainCard({ domain, topics, completed, currentTopic, isStart }: {
+function DomainCard({ domain, topics, weekNodeMap, completed, currentTopic, isStart }: {
   domain: DomainInfo
   topics: CurriculumNode[]
+  weekNodeMap: Map<number, CurriculumNode>
   completed: string[]
   currentTopic: string | null
   isStart?: boolean
@@ -152,17 +153,54 @@ function DomainCard({ domain, topics, completed, currentTopic, isStart }: {
         </div>
       </div>
 
-      {/* Topics list */}
-      <div className="px-3 py-2 space-y-0.5">
-        {topics.map(topic => (
-          <TopicItem
-            key={topic.id}
-            node={topic}
-            completed={completed.includes(topic.id)}
-            isCurrent={currentTopic === topic.id}
-            domainColor={domain.color}
-          />
-        ))}
+      {/* Topics list grouped by week */}
+      <div className="px-3 py-2">
+        {domain.weeks.map(weekNum => {
+          const weekNode = weekNodeMap.get(weekNum)
+          const weekTopics = topics.filter(t => t.week === weekNum)
+          if (weekTopics.length === 0) return null
+          return (
+            <div key={weekNum}>
+              <Link
+                href={`/week/${weekNum}`}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg mb-0.5 transition-colors group"
+                style={{
+                  background: `color-mix(in srgb, ${domain.color} 5%, transparent)`,
+                }}
+              >
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0"
+                  style={{ background: domain.color, color: 'white' }}
+                >
+                  {weekNum}주차
+                </span>
+                <span
+                  className="text-xs font-medium truncate group-hover:underline"
+                  style={{ color: domain.color }}
+                >
+                  {weekNode?.subtitle || ''}
+                </span>
+                <span
+                  className="ml-auto text-[10px] shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                  style={{ color: 'var(--muted)' }}
+                >
+                  개요 →
+                </span>
+              </Link>
+              <div className="space-y-0.5 mb-1">
+                {weekTopics.map(topic => (
+                  <TopicItem
+                    key={topic.id}
+                    node={topic}
+                    completed={completed.includes(topic.id)}
+                    isCurrent={currentTopic === topic.id}
+                    domainColor={domain.color}
+                  />
+                ))}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
       {/* Progress bar */}
@@ -195,6 +233,9 @@ export function DomainClusterMap({ domains, domainEdges, nodes }: DomainClusterM
   }, [])
 
   const topics = nodes.filter(n => n.type === 'topic')
+  const weekNodeMap = new Map(
+    nodes.filter(n => n.type === 'week').map(n => [n.week, n])
+  )
   const totalTopics = topics.length
   const totalCompleted = topics.filter(t => completed.includes(t.id)).length
   const overallProgress = totalTopics > 0 ? totalCompleted / totalTopics : 0
@@ -239,6 +280,7 @@ export function DomainClusterMap({ domains, domainEdges, nodes }: DomainClusterM
         <DomainCard
           domain={domains[0]}
           topics={getTopicsForDomain(domains[0].id)}
+          weekNodeMap={weekNodeMap}
           completed={completed}
           currentTopic={currentTopic}
           isStart
@@ -265,6 +307,7 @@ export function DomainClusterMap({ domains, domainEdges, nodes }: DomainClusterM
         <DomainCard
           domain={domains[1]}
           topics={getTopicsForDomain(domains[1].id)}
+          weekNodeMap={weekNodeMap}
           completed={completed}
           currentTopic={currentTopic}
         />
@@ -297,6 +340,7 @@ export function DomainClusterMap({ domains, domainEdges, nodes }: DomainClusterM
         <DomainCard
           domain={domains[2]}
           topics={getTopicsForDomain(domains[2].id)}
+          weekNodeMap={weekNodeMap}
           completed={completed}
           currentTopic={currentTopic}
         />
@@ -311,6 +355,7 @@ export function DomainClusterMap({ domains, domainEdges, nodes }: DomainClusterM
         <DomainCard
           domain={domains[3]}
           topics={getTopicsForDomain(domains[3].id)}
+          weekNodeMap={weekNodeMap}
           completed={completed}
           currentTopic={currentTopic}
         />

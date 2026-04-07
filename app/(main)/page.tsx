@@ -1,4 +1,5 @@
 import { DomainClusterMap } from '@/components/DomainClusterMap'
+import { ConceptBridgeCards } from '@/components/ConceptBridgeCards'
 import { loadCurriculumGraph } from '@/lib/load-content'
 
 export default function HomePage() {
@@ -19,6 +20,12 @@ export default function HomePage() {
         domains={graph.domains}
         domainEdges={graph.domainEdges}
         nodes={graph.nodes}
+      />
+
+      <ConceptBridgeCards
+        bridges={graph.conceptBridges || []}
+        nodes={graph.nodes}
+        domains={graph.domains}
       />
     </div>
   )

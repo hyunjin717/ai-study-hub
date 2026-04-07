@@ -387,6 +387,65 @@ topics:
       - "CNN 전체 구조: 입력 → Conv → Pool → Conv → Pool → Flatten → FC → 출력"
       - "특성 맵 시각화: 얕은 층(가장자리) vs 깊은 층(복잡한 패턴)"
 
+  # [선택] Week 3
+  - id: w3-inductive-bias
+    week: 3
+    slug: inductive-bias
+    title: "[선택] Inductive Bias — CNN이 이미지에 강한 이유"
+    domain: vision-ai
+    prerequisites: [w3-cnn]
+    depth: standard
+    why_matters: "왜 모든 모델에 이미지를 넣지 않고 CNN을 쓰는가? 모델 설계에 내재된 가정이 성능을 결정한다."
+    key_concepts:
+      - name: "Inductive Bias"
+        hs_hint: "모델이 학습 전부터 가지고 있는 '선입견'. 어떤 종류의 패턴을 잘 찾을지 결정하는 구조적 가정."
+      - name: "지역성 (Locality)"
+        hs_hint: "가까이 있는 픽셀끼리 관련이 높다는 가정. CNN 필터가 작은 영역만 보는 이유."
+      - name: "평행 이동 불변성 (Translation Invariance)"
+        hs_hint: "고양이가 이미지 어디에 있든 같은 고양이로 인식. 가중치 공유가 이를 가능하게 함."
+      - name: "가중치 공유 (Weight Sharing)"
+        hs_hint: "같은 필터를 이미지 전체에 걸쳐 재사용. 파라미터 수를 줄이고 일반화 능력 향상."
+    cross_week_connections:
+      - from: w3-cnn
+        concept: "CNN 필터"
+        how: "CNN의 작은 필터 + 슬라이딩은 지역성과 평행 이동 불변성이라는 inductive bias의 구현"
+      - from: w2-nn-structure
+        concept: "MLP"
+        how: "MLP는 특별한 inductive bias가 없어 이미지에서 비효율적. CNN은 이미지에 맞는 bias를 내장."
+    diagrams_needed:
+      - "Inductive Bias 비교: MLP(없음) vs CNN(지역성) vs Transformer(없음, 데이터로 학습)"
+      - "가중치 공유: 같은 필터가 이미지 전체를 스캔하는 과정"
+      - "평행 이동 불변성: 고양이가 왼쪽/오른쪽에 있어도 같은 특징 맵"
+
+  - id: w3-cnn-architectures
+    week: 3
+    slug: cnn-architectures
+    title: "[선택] 주요 CNN 아키텍처 흐름"
+    domain: vision-ai
+    prerequisites: [w3-cnn]
+    depth: standard
+    why_matters: "LeNet에서 GoogLeNet까지, CNN이 어떻게 진화했는지. 각 모델이 어떤 문제를 해결했는지 흐름을 이해."
+    key_concepts:
+      - name: "LeNet-5 (1998)"
+        hs_hint: "최초의 실용적 CNN. 손글씨 숫자 인식(MNIST)에 사용. 현대 CNN의 원형."
+      - name: "AlexNet (2012)"
+        hs_hint: "ImageNet 대회에서 압도적 승리. GPU 학습 + ReLU + Dropout으로 딥러닝 부흥을 이끔."
+      - name: "VGGNet (2014)"
+        hs_hint: "3×3 작은 필터만 사용하여 네트워크를 깊게 쌓는 전략. '깊이가 중요하다'를 증명."
+      - name: "GoogLeNet / Inception (2014)"
+        hs_hint: "여러 크기의 필터를 병렬로 사용하는 Inception 모듈. 파라미터 효율성 극대화."
+    cross_week_connections:
+      - from: w3-cnn
+        concept: "CNN 기본 구조"
+        how: "Conv-Pool-FC의 기본 구조가 각 아키텍처에서 어떻게 변형되었는지"
+      - from: w4-resnet
+        concept: "ResNet"
+        how: "VGGNet의 '깊이' 한계를 ResNet이 Residual Connection으로 극복"
+    diagrams_needed:
+      - "CNN 아키텍처 타임라인: LeNet(1998) → AlexNet(2012) → VGG(2014) → GoogLeNet(2014) → ResNet(2015)"
+      - "ImageNet Top-5 에러율 추이 그래프"
+      - "Inception 모듈: 1×1, 3×3, 5×5 필터 병렬 구조"
+
   # ============================================================
   # WEEK 4: Vision AI 심화
   # ============================================================
@@ -462,6 +521,65 @@ topics:
     diagrams_needed:
       - "증강 기법 갤러리: 원본 → 회전/뒤집기/색변환/자르기 결과"
       - "Cutout, Mixup, CutMix 비교"
+
+  # [선택] Week 4
+  - id: w4-object-detection
+    week: 4
+    slug: object-detection
+    title: "[선택] Object Detection 패러다임"
+    domain: vision-ai
+    prerequisites: [w4-resnet]
+    depth: standard
+    why_matters: "이미지 분류를 넘어 '어디에 무엇이 있는지' 찾는 기술. 자율주행, CCTV 등 실전 응용의 핵심."
+    key_concepts:
+      - name: "Object Detection"
+        hs_hint: "이미지에서 물체의 종류와 위치(바운딩 박스)를 동시에 찾는 작업"
+      - name: "R-CNN 계열"
+        hs_hint: "후보 영역을 먼저 찾고(Region Proposal) 각각을 분류하는 2단계 방식. 정확하지만 느림."
+      - name: "YOLO (You Only Look Once)"
+        hs_hint: "이미지를 한 번만 보고 위치와 분류를 동시에 예측하는 1단계 방식. 빠르지만 초기엔 덜 정확."
+      - name: "Anchor Box"
+        hs_hint: "미리 정의한 다양한 크기/비율의 기본 박스. 이를 기준으로 실제 물체 위치를 조정."
+    cross_week_connections:
+      - from: w4-resnet
+        concept: "ResNet backbone"
+        how: "Object Detection 모델의 backbone으로 ResNet 등 분류 모델의 특징 추출기를 재활용"
+      - from: w4-transfer
+        concept: "Transfer Learning"
+        how: "분류 모델에서 학습한 특징을 Detection에 전이. 사전학습 backbone이 핵심."
+    diagrams_needed:
+      - "Object Detection 결과 예시: 이미지 위 바운딩 박스 + 클래스 레이블"
+      - "2-Stage vs 1-Stage: R-CNN 계열 vs YOLO 파이프라인 비교"
+      - "YOLO 그리드 분할: 이미지를 격자로 나누어 각 셀에서 예측"
+
+  - id: w4-segmentation
+    week: 4
+    slug: segmentation
+    title: "[선택] Semantic / Instance Segmentation"
+    domain: vision-ai
+    prerequisites: [w3-cnn]
+    depth: standard
+    why_matters: "픽셀 단위로 '이 부분은 사람, 이 부분은 배경'을 구분하는 기술. 자율주행, 의료 영상의 핵심."
+    key_concepts:
+      - name: "Semantic Segmentation"
+        hs_hint: "이미지의 모든 픽셀에 클래스 레이블을 부여. '사람' 영역은 전부 같은 색으로 칠하기."
+      - name: "Instance Segmentation"
+        hs_hint: "같은 클래스(사람)라도 개별 객체를 구분. 사람1은 빨강, 사람2는 파랑으로."
+      - name: "FCN (Fully Convolutional Network)"
+        hs_hint: "FC층을 Conv층으로 대체하여 입력 크기에 관계없이 픽셀 단위 분류를 가능하게 한 구조"
+      - name: "U-Net"
+        hs_hint: "인코더-디코더 구조 + Skip Connection. 의료 영상 세그멘테이션의 표준 모델."
+    cross_week_connections:
+      - from: w3-cnn
+        concept: "CNN 특성 맵"
+        how: "분류에서 쓰인 CNN의 특성 맵을 업샘플링하여 픽셀 단위 분류로 확장"
+      - from: w4-resnet
+        concept: "Residual Connection"
+        how: "U-Net의 Skip Connection은 ResNet의 아이디어와 유사. 세밀한 정보를 보존."
+    diagrams_needed:
+      - "분류 vs Detection vs Segmentation 비교: 같은 이미지에 대한 세 가지 결과"
+      - "Semantic vs Instance Segmentation 차이 시각화"
+      - "U-Net 구조: 인코더(다운샘플링) → 디코더(업샘플링) + Skip Connection"
 
   # ============================================================
   # WEEK 5: NLP 기초 & Attention
@@ -539,6 +657,37 @@ topics:
       - "Seq2Seq 구조: 인코더 → 컨텍스트 벡터 → 디코더"
       - "Attention 시각화: 번역 시 각 출력 단어가 입력의 어느 부분에 주목하는지"
       - "Bottleneck 문제와 Attention의 해결"
+
+  # [선택] Week 5
+  - id: w5-embedding-methods
+    week: 5
+    slug: embedding-methods
+    title: "[선택] 임베딩 방법론 상세"
+    domain: nlp-transformer
+    prerequisites: [w5-text-embed]
+    depth: standard
+    why_matters: "Word2Vec, GloVe, FastText — 각각 어떤 아이디어로 단어를 벡터로 만드는지. 임베딩의 진화 이해."
+    key_concepts:
+      - name: "Word2Vec (Skip-gram / CBOW)"
+        hs_hint: "주변 단어로 중심 단어를 예측(CBOW)하거나 중심에서 주변을 예측(Skip-gram)하며 벡터를 학습"
+      - name: "GloVe (Global Vectors)"
+        hs_hint: "단어 동시 출현 빈도 행렬을 분해하여 벡터를 생성. 전역 통계 정보를 활용."
+      - name: "FastText"
+        hs_hint: "단어를 서브워드(글자 n-gram) 단위로 쪼개서 학습. 처음 보는 단어도 벡터를 만들 수 있음."
+      - name: "정적 vs 동적 임베딩"
+        hs_hint: "Word2Vec 등은 단어당 하나의 고정 벡터(정적). BERT 등은 문맥에 따라 벡터가 변함(동적)."
+    cross_week_connections:
+      - from: w5-text-embed
+        concept: "임베딩 기초"
+        how: "텍스트 전처리에서 임베딩 개념을 배웠다면, 여기서는 구체적 알고리즘을 비교"
+      - from: w6-transformer
+        concept: "Contextual Embedding"
+        how: "정적 임베딩의 한계(다의어 문제)를 Transformer 기반 동적 임베딩이 해결"
+    diagrams_needed:
+      - "Word2Vec Skip-gram: 중심 단어 → 주변 단어 예측 구조"
+      - "Word2Vec vs GloVe vs FastText 비교 표"
+      - "FastText 서브워드: 'eating' → ['eat', 'ati', 'tin', 'ing'] → 벡터 합산"
+      - "정적 임베딩 vs 동적 임베딩: '배'(과일) vs '배'(ship)의 벡터가 같음 vs 다름"
 
   # ============================================================
   # WEEK 6: Transformer 원리
@@ -625,3 +774,86 @@ topics:
       - "BERT의 MLM: 빈칸 채우기 학습 과정"
       - "GPT의 자기회귀 생성: 다음 토큰 예측 과정"
       - "Pre-train → Fine-tune 파이프라인"
+
+  # [선택] Week 6
+  - id: w6-scaling
+    week: 6
+    slug: sqrt-dk-scaling
+    title: "[선택] √dk 스케일링"
+    domain: nlp-transformer
+    prerequisites: [w6-transformer]
+    depth: standard
+    why_matters: "Self-Attention에서 왜 √dk로 나누는지. 작은 디테일이지만 학습 안정성에 결정적."
+    key_concepts:
+      - name: "Scaled Dot-Product Attention"
+        hs_hint: "Q와 K의 내적을 √dk로 나눈 뒤 Softmax를 적용. 스케일링 없으면 값이 너무 커져서 학습 불안정."
+      - name: "Softmax 포화 (Saturation)"
+        hs_hint: "Softmax 입력이 너무 크면 기울기가 거의 0이 되어 학습이 멈추는 현상"
+      - name: "차원 dk의 역할"
+        hs_hint: "Q, K 벡터의 차원. 차원이 클수록 내적 값이 커지므로 √dk로 보정이 필요."
+    cross_week_connections:
+      - from: w6-transformer
+        concept: "Self-Attention QKV"
+        how: "Self-Attention의 수학적 디테일을 심화. 왜 단순 내적이 아닌 scaled dot-product인지."
+      - from: w2-activation
+        concept: "Softmax"
+        how: "Softmax의 특성(큰 값에 민감)이 스케일링이 필요한 이유"
+    diagrams_needed:
+      - "스케일링 유무 비교: 차원이 커질 때 내적 분포 변화"
+      - "Softmax 포화: 스케일링 없이 큰 값 → 기울기 소실"
+
+  - id: w6-scaling-law
+    week: 6
+    slug: scaling-law
+    title: "[선택] Scaling Law · Emergent Ability"
+    domain: nlp-transformer
+    prerequisites: [w6-bert-gpt]
+    depth: standard
+    why_matters: "모델을 크게 만들면 성능이 어떻게 변하는가? GPT-4 같은 초거대 모델의 이론적 배경."
+    key_concepts:
+      - name: "Scaling Law"
+        hs_hint: "모델 크기, 데이터양, 학습량을 늘리면 성능이 멱법칙(power law)을 따라 예측 가능하게 향상"
+      - name: "Emergent Ability (창발적 능력)"
+        hs_hint: "모델이 일정 규모를 넘으면 갑자기 새로운 능력(추론, 코딩 등)이 나타나는 현상"
+      - name: "Chinchilla Scaling"
+        hs_hint: "모델 크기와 데이터 양의 최적 비율. '더 큰 모델'보다 '적절한 크기 + 더 많은 데이터'가 효율적."
+    cross_week_connections:
+      - from: w6-bert-gpt
+        concept: "GPT 계열"
+        how: "GPT-2 → GPT-3 → GPT-4 로의 스케일업이 Scaling Law를 따름"
+      - from: w6-transformer
+        concept: "Transformer 아키텍처"
+        how: "Transformer의 병렬 처리 구조가 대규모 학습을 가능하게 한 기술적 기반"
+    diagrams_needed:
+      - "Scaling Law 그래프: 모델 크기/데이터/컴퓨트에 따른 성능 변화 (로그 스케일)"
+      - "Emergent Ability: 특정 규모를 넘으면 갑자기 나타나는 능력 그래프"
+      - "Chinchilla vs GPT-3: 모델 크기 vs 데이터 양 최적점"
+
+  - id: w6-tokenizer
+    week: 6
+    slug: tokenizer
+    title: "[선택] 토크나이저 방법론"
+    domain: nlp-transformer
+    prerequisites: [w5-text-embed]
+    depth: standard
+    why_matters: "텍스트를 어떻게 쪼개느냐가 모델 성능에 직접 영향. BPE, WordPiece 등 현대 토크나이저의 원리."
+    key_concepts:
+      - name: "BPE (Byte Pair Encoding)"
+        hs_hint: "가장 자주 등장하는 문자 쌍을 반복적으로 합치며 어휘를 구축. GPT 계열이 사용."
+      - name: "WordPiece"
+        hs_hint: "BPE와 유사하지만 우도(likelihood)를 기준으로 합칠 쌍을 선택. BERT가 사용."
+      - name: "SentencePiece"
+        hs_hint: "언어에 독립적인 토크나이저. 공백 없는 언어(한국어, 일본어)도 처리 가능."
+      - name: "서브워드 토크나이징"
+        hs_hint: "단어를 더 작은 단위로 쪼개는 방식. 처음 보는 단어도 서브워드 조합으로 표현 가능."
+    cross_week_connections:
+      - from: w5-text-embed
+        concept: "토큰화"
+        how: "5주차에서 배운 토큰화의 구체적 알고리즘. 어떻게 어휘 사전을 만드는지."
+      - from: w6-bert-gpt
+        concept: "BERT/GPT"
+        how: "BERT는 WordPiece, GPT는 BPE를 사용. 토크나이저 선택이 모델 특성에 영향."
+    diagrams_needed:
+      - "BPE 학습 과정: 문자 단위에서 시작해 반복적으로 합치는 과정"
+      - "토크나이저 비교: 같은 문장을 BPE/WordPiece/SentencePiece로 토큰화한 결과"
+      - "어휘 크기 vs 시퀀스 길이 트레이드오프"
