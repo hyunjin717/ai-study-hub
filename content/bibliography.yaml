@@ -1,3 +1,11 @@
+- id: galton1886
+  type: paper
+  title: "Regression Towards Mediocrity in Hereditary Stature"
+  authors: ["Galton, F."]
+  year: 1886
+  url: "https://www.jstor.org/stable/2841583"
+  accessed: "2026-04-07"
+
 - id: goodfellow2016
   type: book
   title: "Deep Learning"
