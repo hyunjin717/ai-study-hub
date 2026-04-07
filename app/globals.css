@@ -46,6 +46,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Heading anchor scroll offset */
+h2, h3, h4 {
+  scroll-margin-top: 5rem;
+}
+
 /* Prose improvements for topic pages */
 .prose {
   --tw-prose-body: var(--foreground);
@@ -115,6 +120,98 @@ body {
 .prose strong {
   color: var(--foreground);
   font-weight: 650;
+}
+
+/* ─── Content with Margin Notes ─────────────────────── */
+.content-with-margin {
+  position: relative;
+}
+
+@media (min-width: 1280px) {
+  .content-with-margin {
+    padding-right: 280px;
+  }
+}
+
+.content-with-margin .prose-col {
+  max-width: 100%;
+}
+
+/* Heading with margin note */
+.heading-with-margin {
+  position: relative;
+}
+
+.margin-note-container {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .margin-note-container {
+    display: block;
+    position: absolute;
+    right: -268px;
+    top: 0;
+    width: 240px;
+  }
+}
+
+/* Margin Note Card */
+.margin-note {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-left: 2px solid #3b82f680;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+}
+
+.margin-note:hover {
+  opacity: 1;
+}
+
+.margin-note .mn-from {
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.margin-note .mn-body {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.margin-note .mn-link {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 12px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.margin-note .mn-link:hover {
+  text-decoration: underline;
+}
+
+/* Mobile: margin notes as section-end cards */
+@media (max-width: 1279px) {
+  .margin-note-container {
+    display: block;
+    position: static;
+    width: 100%;
+    margin-top: 8px;
+    margin-bottom: 16px;
+  }
+
+  .margin-note {
+    opacity: 1;
+  }
 }
 
 /* Scrollbar styling */

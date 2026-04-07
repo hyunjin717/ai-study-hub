@@ -1,6 +1,10 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { loadCurriculumGraph } from '@/lib/load-content'
+import { loadCurriculumGraph, getAnchorsForTopic, getLearningPath } from '@/lib/load-content'
+import { LearningJourney } from '@/components/LearningJourney'
+import { LeadsTo } from '@/components/LeadsTo'
+import { AnchorProvider } from '@/components/AnchorContext'
+import { HashScroll } from '@/components/HashScroll'
 
 interface Props {
   params: Promise<{ weekNum: string; slug: string }>
@@ -18,6 +22,10 @@ export default async function TopicPage({ params }: Props) {
   if (!topic) {
     notFound()
   }
+
+  // Load context anchors for this topic
+  const topicAnchors = getAnchorsForTopic(topic.id)
+  const learningPath = getLearningPath(topic.id)
 
   // Find prev/next topics for navigation
   const weekTopics = graph.nodes.filter((n) => n.type === 'topic' && n.week === week && n.slug)
@@ -50,8 +58,9 @@ export default async function TopicPage({ params }: Props) {
 
   return (
     <div>
+      <HashScroll />
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm mb-6" style={{ color: 'var(--muted)' }}>
+      <nav className="flex items-center gap-2 text-[13px] mb-5" style={{ color: 'var(--muted)' }}>
         <Link href="/" className="hover:underline">홈</Link>
         <span>/</span>
         <Link href={`/week/${week}`} className="hover:underline">{week}주차</Link>
@@ -59,23 +68,32 @@ export default async function TopicPage({ params }: Props) {
         <span style={{ color: 'var(--foreground)' }}>{topic.label}</span>
       </nav>
 
-      {/* Topic badge */}
-      <div className="flex items-center gap-2 mb-2">
-        {topic.required && (
-          <span className="text-xs font-medium px-2 py-0.5 rounded-full" style={{ background: 'var(--accent-light)', color: 'var(--accent)' }}>
-            필수
-          </span>
-        )}
-        <span className="text-xs" style={{ color: 'var(--muted)' }}>Week {week}</span>
-      </div>
+      {/* Learning Journey */}
+      <LearningJourney
+        path={learningPath}
+        currentTopicId={topic.id}
+        anchors={topicAnchors}
+        domains={graph.domains}
+      />
 
-      {/* Content */}
-      <article className="prose prose-gray dark:prose-invert max-w-none">
-        <Content />
-      </article>
+      {/* Content with AnchorProvider for margin notes */}
+      <AnchorProvider topicId={topic.id} anchors={topicAnchors} nodes={graph.nodes}>
+        <div className="content-with-margin">
+          <article className="prose prose-gray dark:prose-invert max-w-none prose-col">
+            <Content />
+          </article>
+        </div>
+      </AnchorProvider>
+
+      {/* Leads-To Cards */}
+      <LeadsTo
+        anchors={topicAnchors}
+        currentTopicId={topic.id}
+        nodes={graph.nodes}
+      />
 
       {/* Prev/Next navigation */}
-      <nav className="flex justify-between items-center mt-12 pt-6 border-t" style={{ borderColor: 'var(--border)' }}>
+      <nav className="flex justify-between items-center mt-8 pt-5 border-t" style={{ borderColor: 'var(--border)' }}>
         {prevTopic ? (
           <Link
             href={`/week/${week}/${prevTopic.slug}`}

@@ -1,6 +1,7 @@
 import type { MDXComponents } from 'mdx/types'
 import { Term } from '@/components/Term'
 import { Cite } from '@/components/Cite'
+import { HeadingWithMargin } from '@/components/HeadingWithMargin'
 import { loadGlossary, loadBibliography } from '@/lib/load-content'
 
 const glossary = loadGlossary()
@@ -18,6 +19,8 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
   return {
     Term: BoundTerm,
     Cite: BoundCite,
+    h2: (props: React.ComponentPropsWithoutRef<'h2'>) => <HeadingWithMargin level={2} {...props} />,
+    h3: (props: React.ComponentPropsWithoutRef<'h3'>) => <HeadingWithMargin level={3} {...props} />,
     ...components,
   }
 }

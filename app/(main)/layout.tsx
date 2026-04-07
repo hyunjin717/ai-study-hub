@@ -64,7 +64,7 @@ export default function MainLayout({
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto">
-          <div className="px-6 py-8 lg:px-10 max-w-4xl">
+          <div className="px-6 py-8 lg:px-10 max-w-5xl">
             {children}
           </div>
         </main>

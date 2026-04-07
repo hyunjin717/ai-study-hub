@@ -1,0 +1,137 @@
+# context-anchors.yaml
+# 학습 맥락 시스템: 섹션 수준의 개념 연결
+# topic ID는 curriculum-graph.json의 node.id와 일치
+# section은 rehype-slug가 생성하는 heading slug (한국어 heading → 한글-slug)
+
+anchors:
+  # === W1 Regression → W2 Backprop ===
+  - id: "regression-gradient-to-backprop"
+    source:
+      topic: "w2-backprop"
+      section: "연쇄-법칙과-계산-그래프-역전파의-수학적-원리"
+    target:
+      topic: "w1-regression"
+      section: "해석적-해-vs-경사하강법-왜-반복-최적화가-필요한가"
+    bridge: "1주차에서 하나의 w에 대해 기울기를 구했다면, 역전파는 모든 w에 대해 자동으로 구하는 알고리즘이다."
+    direction: "builds-on"
+
+  # === W1 Regression → W2 NN Structure ===
+  - id: "logistic-to-neuron"
+    source:
+      topic: "w2-nn-structure"
+      section: "퍼셉트론-perceptron-최초의-학습하는-기계"
+    target:
+      topic: "w1-regression"
+      section: "로지스틱-회귀-logistic-regression"
+    bridge: "로지스틱 회귀의 sigmoid(wx+b)는 사실상 단일 뉴런이다. 퍼셉트론은 여기서 시작했다."
+    direction: "builds-on"
+
+  # === W1 AI-ML-DL → W1 Traditional vs ML ===
+  - id: "ai-overview-to-traditional"
+    source:
+      topic: "w1-traditional-vs-ml"
+      section: "전통적-프로그래밍-사람이-규칙을-쓴다"
+    target:
+      topic: "w1-ai-ml-dl"
+      section: "머신러닝ml-규칙-대신-데이터로-배운다"
+    bridge: "AI 개요에서 배운 '데이터로 배운다'는 개념이 전통적 프로그래밍과 어떻게 다른지 구체적으로 비교한다."
+    direction: "builds-on"
+
+  # === W1 Regression → W1 Preprocessing ===
+  - id: "regression-to-preprocessing"
+    source:
+      topic: "w1-preprocessing"
+      section: "정규화와-스케일링-normalization--scaling"
+    target:
+      topic: "w1-regression"
+      section: "선형-회귀-linear-regression"
+    bridge: "선형 회귀에서 경사하강법이 제대로 작동하려면, 입력 특성의 스케일이 비슷해야 한다. 그래서 정규화가 필요하다."
+    direction: "builds-on"
+
+  # === W2 NN Structure → W2 Backprop ===
+  - id: "nn-structure-to-backprop"
+    source:
+      topic: "w2-backprop"
+      section: "순전파-forward-pass-입력에서-출력까지"
+    target:
+      topic: "w2-nn-structure"
+      section: "xor-문제-ai의-첫-번째-겨울"
+    bridge: "XOR 문제를 풀려면 다층 신경망이 필요했고, 다층 신경망을 학습시키려면 역전파가 필요했다."
+    direction: "builds-on"
+
+  # === W2 Backprop → W2 Activation ===
+  - id: "backprop-to-activation"
+    source:
+      topic: "w2-activation"
+      section: "sigmoid-최초의-활성화-함수"
+    target:
+      topic: "w2-backprop"
+      section: "연쇄-법칙과-계산-그래프-역전파의-수학적-원리"
+    bridge: "역전파에서 chain rule을 적용할 때, 활성화 함수의 미분값이 기울기 크기를 결정한다. sigmoid의 미분이 작아서 기울기 소실이 생긴다."
+    direction: "builds-on"
+
+  # === W2 Activation → W2 Overfitting ===
+  - id: "activation-to-overfitting"
+    source:
+      topic: "w2-overfitting"
+      section: "과적합-vs-과소적합-bias-variance-tradeoff"
+    target:
+      topic: "w2-activation"
+      section: "relu-깊은-학습을-가능하게-한-혁신"
+    bridge: "ReLU로 깊은 학습이 가능해졌지만, 깊은 모델일수록 과적합 위험이 커진다. 학습 능력과 일반화의 균형."
+    direction: "builds-on"
+
+  # === W1 Split → W2 Overfitting ===
+  - id: "split-to-overfitting"
+    source:
+      topic: "w2-overfitting"
+      section: "과적합-감지-training-loss-vs-validation-loss"
+    target:
+      topic: "w1-split"
+      section: "해결책-3-way-split-학습검증테스트-분리"
+    bridge: "1주차에서 데이터를 학습/검증/테스트로 나눈 이유가 바로 이것. Training loss와 Validation loss의 차이로 과적합을 감지한다."
+    direction: "builds-on"
+
+  # === W2 Overfitting → W2 Regularization ===
+  - id: "overfitting-to-regularization"
+    source:
+      topic: "w2-regularization-opt"
+      section: "l2-정규화-ridge-가중치를-작게-유지하기"
+    target:
+      topic: "w2-overfitting"
+      section: "l2-regularization-ridge-가중치를-작게-만들기"
+    bridge: "과적합 단원에서 L2 정규화의 직관을 배웠다면, 여기서는 L1/L2의 수학적 차이와 실전 선택 기준을 깊이 다룬다."
+    direction: "builds-on"
+
+  # === W1 Regression leads-to W2 Backprop ===
+  - id: "regression-leads-to-backprop"
+    source:
+      topic: "w1-regression"
+      section: "해석적-해-vs-경사하강법-왜-반복-최적화가-필요한가"
+    target:
+      topic: "w2-backprop"
+      section: "역전파의-핵심-아이디어-오차를-거꾸로-전파하기"
+    bridge: "경사하강법으로 하나의 가중치를 업데이트하는 법을 배웠다. 역전파는 이를 수백만 가중치로 확장한다."
+    direction: "leads-to"
+
+  # === W1 Split → W1 Cross-Validation ===
+  - id: "split-to-cross-validation"
+    source:
+      topic: "w1-cross-validation"
+      section: "k-fold-교차-검증"
+    target:
+      topic: "w1-split"
+      section: "해결책-3-way-split-학습검증테스트-분리"
+    bridge: "데이터를 한 번만 나누면 '어떻게 나눴느냐'에 따라 결과가 달라진다. 교차 검증은 여러 번 나눠서 이 운의 요소를 제거한다."
+    direction: "builds-on"
+
+  # === W2 NN Structure → W2 Representation ===
+  - id: "nn-structure-to-representation"
+    source:
+      topic: "w2-representation"
+      section: "표현-학습이란"
+    target:
+      topic: "w2-nn-structure"
+      section: "xor-문제-ai의-첫-번째-겨울"
+    bridge: "신경망이 층을 쌓는 진짜 이유는 데이터를 새로운 좌표계로 변환하기 위해서다. 각 층은 입력을 더 분류하기 쉬운 공간으로 접어 나간다."
+    direction: "builds-on"
