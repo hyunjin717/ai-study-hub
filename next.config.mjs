@@ -15,7 +15,7 @@ const nextConfig = {
 const withMDX = createMDX({
   options: {
     remarkPlugins: ['remark-gfm', 'remark-math'],
-    rehypePlugins: ['rehype-katex'],
+    rehypePlugins: ['rehype-katex', 'rehype-slug'],
   },
 })
 
