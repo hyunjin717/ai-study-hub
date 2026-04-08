@@ -123,7 +123,7 @@ $$
 잘못된 순서: 전체 데이터 fit → 분할 (테스트 정보가 학습에 누출)
 ```
 
-`sklearn.pipeline.Pipeline`으로 전처리~모델을 묶으면 누수 자동 방지.
+**원칙:** fit은 학습 데이터에서만, transform은 모든 데이터에.
 
 ---
 
@@ -335,11 +335,10 @@ HP 튜닝 필요? → Nested CV
 
 ### 교차 검증 + 전처리 주의
 
-각 폴드 안에서 독립적으로 전처리해야 누수 방지. `Pipeline`으로 전처리~모델 묶기 필수:
+각 폴드 안에서 독립적으로 전처리해야 누수 방지:
 
 ```python
-pipe = Pipeline([('scaler', StandardScaler()), ('model', model)])
-scores = cross_val_score(pipe, X, y, cv=StratifiedKFold(10), scoring='f1')
+scores = cross_val_score(model, X_scaled, y, cv=StratifiedKFold(10), scoring='f1')
 ```
 
 ---
