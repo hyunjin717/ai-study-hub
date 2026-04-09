@@ -210,6 +210,24 @@
       "domain": "vision-ai"
     },
     {
+      "id": "w3-inductive-bias",
+      "type": "topic",
+      "label": "[선택] Inductive Bias",
+      "week": 3,
+      "slug": "inductive-bias",
+      "required": false,
+      "domain": "vision-ai"
+    },
+    {
+      "id": "w3-cnn-architectures",
+      "type": "topic",
+      "label": "[선택] CNN 아키텍처 흐름",
+      "week": 3,
+      "slug": "cnn-architectures",
+      "required": false,
+      "domain": "vision-ai"
+    },
+    {
       "id": "w4",
       "type": "week",
       "label": "4주차",
@@ -241,6 +259,24 @@
       "week": 4,
       "slug": "augmentation",
       "required": true,
+      "domain": "vision-ai"
+    },
+    {
+      "id": "w4-object-detection",
+      "type": "topic",
+      "label": "[선택] Object Detection",
+      "week": 4,
+      "slug": "object-detection",
+      "required": false,
+      "domain": "vision-ai"
+    },
+    {
+      "id": "w4-segmentation",
+      "type": "topic",
+      "label": "[선택] Segmentation",
+      "week": 4,
+      "slug": "segmentation",
+      "required": false,
       "domain": "vision-ai"
     },
     {
@@ -278,6 +314,15 @@
       "domain": "nlp-transformer"
     },
     {
+      "id": "w5-embedding-methods",
+      "type": "topic",
+      "label": "[선택] 임베딩 방법론 상세",
+      "week": 5,
+      "slug": "embedding-methods",
+      "required": false,
+      "domain": "nlp-transformer"
+    },
+    {
       "id": "w6",
       "type": "week",
       "label": "6주차",
@@ -309,6 +354,33 @@
       "week": 6,
       "slug": "bert-gpt",
       "required": true,
+      "domain": "nlp-transformer"
+    },
+    {
+      "id": "w6-scaling",
+      "type": "topic",
+      "label": "[선택] √dk 스케일링",
+      "week": 6,
+      "slug": "sqrt-dk-scaling",
+      "required": false,
+      "domain": "nlp-transformer"
+    },
+    {
+      "id": "w6-scaling-law",
+      "type": "topic",
+      "label": "[선택] Scaling Law·Emergent Ability",
+      "week": 6,
+      "slug": "scaling-law",
+      "required": false,
+      "domain": "nlp-transformer"
+    },
+    {
+      "id": "w6-tokenizer",
+      "type": "topic",
+      "label": "[선택] 토크나이저 방법론",
+      "week": 6,
+      "slug": "tokenizer",
+      "required": false,
       "domain": "nlp-transformer"
     }
   ],
@@ -418,6 +490,22 @@
       "target": "w3-cnn"
     },
     {
+      "source": "w3",
+      "target": "w3-inductive-bias"
+    },
+    {
+      "source": "w3",
+      "target": "w3-cnn-architectures"
+    },
+    {
+      "source": "w3-cnn",
+      "target": "w3-inductive-bias"
+    },
+    {
+      "source": "w3-cnn",
+      "target": "w3-cnn-architectures"
+    },
+    {
       "source": "w4",
       "target": "w4-resnet"
     },
@@ -432,6 +520,22 @@
     {
       "source": "w3-cnn",
       "target": "w4-resnet"
+    },
+    {
+      "source": "w4",
+      "target": "w4-object-detection"
+    },
+    {
+      "source": "w4",
+      "target": "w4-segmentation"
+    },
+    {
+      "source": "w4-resnet",
+      "target": "w4-object-detection"
+    },
+    {
+      "source": "w3-cnn",
+      "target": "w4-segmentation"
     },
     {
       "source": "w4-resnet",
@@ -462,6 +566,14 @@
       "target": "w5-attention"
     },
     {
+      "source": "w5",
+      "target": "w5-embedding-methods"
+    },
+    {
+      "source": "w5-text-embed",
+      "target": "w5-embedding-methods"
+    },
+    {
       "source": "w6",
       "target": "w6-transformer"
     },
@@ -488,6 +600,30 @@
     {
       "source": "w6-ffn-residual",
       "target": "w6-bert-gpt"
+    },
+    {
+      "source": "w6",
+      "target": "w6-scaling"
+    },
+    {
+      "source": "w6",
+      "target": "w6-scaling-law"
+    },
+    {
+      "source": "w6",
+      "target": "w6-tokenizer"
+    },
+    {
+      "source": "w6-transformer",
+      "target": "w6-scaling"
+    },
+    {
+      "source": "w6-bert-gpt",
+      "target": "w6-scaling-law"
+    },
+    {
+      "source": "w5-text-embed",
+      "target": "w6-tokenizer"
     }
   ],
   "conceptBridges": [
