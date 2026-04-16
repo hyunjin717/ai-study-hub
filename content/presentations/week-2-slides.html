@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 2: 신경망 구조 & 학습 원리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+  :root {
+    --r-background-color: #0f172a;
+    --r-main-color: #e2e8f0;
+    --r-heading-color: #f8fafc;
+    --r-link-color: #60a5fa;
+    --accent: #818cf8;
+    --accent2: #34d399;
+    --accent3: #fbbf24;
+    --surface: rgba(30, 41, 59, 0.8);
+  }
+  .reveal { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 28px; }
+  .reveal h1 { font-size: 2.2em; color: var(--accent); font-weight: 800; }
+  .reveal h2 { font-size: 1.5em; color: var(--accent); font-weight: 700; margin-bottom: 0.4em; }
+  .reveal h3 { font-size: 1.1em; color: var(--accent2); font-weight: 600; }
+  .reveal table { margin: 0.4em auto; border-collapse: collapse; font-size: 0.75em; }
+  .reveal th { background: rgba(129, 140, 248, 0.2); padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal td { padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal .formula-box { background: var(--surface); border-left: 4px solid var(--accent); padding: 0.8em 1.2em; margin: 0.6em 0; border-radius: 0 8px 8px 0; text-align: center; font-size: 1.1em; }
+  .reveal .insight-box { background: rgba(52, 211, 153, 0.1); border-left: 4px solid var(--accent2); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-style: italic; }
+  .reveal .warning-box { background: rgba(251, 191, 36, 0.1); border-left: 4px solid var(--accent3); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; }
+  .reveal ul { text-align: left; margin-left: auto; margin-right: auto; max-width: 90%; }
+  .reveal li { margin-bottom: 0.4em; line-height: 1.5; }
+  .reveal .badge { display: inline-block; padding: 0.2em 0.7em; border-radius: 12px; font-size: 0.7em; margin: 0.1em; }
+  .badge-blue { background: rgba(96, 165, 250, 0.2); color: #93c5fd; }
+  .badge-purple { background: rgba(167, 139, 250, 0.2); color: #c4b5fd; }
+  .badge-green { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
+  .badge-yellow { background: rgba(251, 191, 36, 0.2); color: #fcd34d; }
+  .subtitle { color: #94a3b8; font-size: 0.9em; margin-top: 0.5em; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5em; text-align: left; }
+  .reveal img.diagram { max-height: 320px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); margin: 0.4em auto; display: block; }
+  .section-divider { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+  .section-divider h2 { font-size: 2em; margin-bottom: 0.3em; }
+  .reveal section { display: flex !important; flex-direction: column; justify-content: center; }
+  .reveal section .section-divider { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .section-divider p { color: #94a3b8; font-size: 1.1em; }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- Title Slide -->
+<section>
+  <h1>2주차: 신경망 구조 & 학습 원리</h1>
+  <p class="subtitle">AI Study Hub | 6주 AI/ML 커리큘럼</p>
+  <div style="margin-top: 1.5em; font-size: 0.8em; color: #94a3b8;">
+    <span class="badge badge-purple">신경망 구조와 표현 학습</span>
+    <span class="badge badge-purple">역전파와 최적화</span>
+    <span class="badge badge-purple">활성화·손실 함수</span>
+    <span class="badge badge-purple">과적합 방지 전략</span>
+  </div>
+  <aside class="notes">안녕하세요. 지난 1주차에서 AI, ML, DL의 관계부터 선형 회귀, 로지스틱 회귀, 그리고 경사하강법까지 배웠습니다. 특히 로지스틱 회귀에서 입력에 가중치를 곱하고, 편향을 더한 뒤, 시그모이드를 통과시키는 구조를 기억하시죠? 사실 그 구조가 바로 신경망의 뉴런 하나와 정확히 동일합니다. 오늘 2주차에서는 그 단일 뉴런을 여러 층으로 쌓아 신경망을 만들고, 이 신경망이 어떻게 학습하는지, 그리고 학습이 잘못될 때 어떻게 방지하는지를 다루겠습니다.</aside>
+</section>
+
+<!-- Group 1: 신경망 구조와 표현 학습 -->
+<section>
+  <div class="section-divider">
+    <h2>🧠 신경망 구조와 표현 학습</h2>
+    <p>퍼셉트론 → MLP → 보편 근사 정리 → 매니폴드 가설</p>
+  </div>
+</section>
+
+<!-- Slide 1: 퍼셉트론에서 MLP까지 -->
+<section>
+  <h2>퍼셉트론에서 MLP까지: 왜 층을 쌓는가</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>로지스틱 회귀 = 단일 뉴런</strong> — 1주차에서 이미 신경망의 기본 단위를 배운 것</li>
+        <li><strong>퍼셉트론(1958)</strong> — AND, OR 가능하지만 <span style="color: var(--accent3);">XOR은 불가능</span> (선형 비분리)</li>
+        <li><strong>AI 겨울(1969~1986)</strong> — Minsky & Papert의 한계 증명. 진짜 문제는 '다층 학습법 부재'</li>
+        <li><strong>해결: 은닉층 추가</strong> — 2개 뉴런만으로 XOR 해결. 핵심은 <span style="color: var(--accent2);">공간 변환</span></li>
+      </ul>
+    </div>
+    <div>
+      <img class="diagram" src="/diagrams/week-2/nn-structure-12.png" alt="XOR 문제의 기하학적 시각화">
+    </div>
+  </div>
+  <aside class="notes">1주차에서 배운 로지스틱 회귀를 떠올려 보겠습니다. 사실 이 구조는 신경망의 뉴런 하나와 정확히 동일합니다. 1958년 퍼셉트론은 AND, OR을 분류했지만 XOR에서 벽에 부딪힙니다. XOR은 직선 하나로 분리가 불가능합니다. 1969년 Minsky와 Papert가 이를 증명하면서 AI 겨울이 찾아옵니다. 해결책은 은닉층 추가입니다. 은닉층이 입력 공간을 비선형으로 변환해서, 원래 분리 불가능했던 데이터가 새 공간에서 분리 가능해집니다.</aside>
+</section>
+
+<!-- Slide 2: 보편 근사 정리 -->
+<section>
+  <h2>보편 근사 정리: 어떤 함수든 근사 가능</h2>
+  <ul>
+    <li><strong>Cybenko(1989):</strong> 시그모이드 뉴런이 충분하면 임의의 연속 함수를 근사 가능</li>
+    <li><strong>Hornik(1991):</strong> 이 능력은 활성화 함수가 아닌 <span style="color: var(--accent2);">다층 구조 자체의 성질</span></li>
+    <li><strong>직관:</strong> 시그모이드 볼록 돌기를 레고 블록처럼 조합하면 어떤 곡선이든 가능</li>
+  </ul>
+  <div class="formula-box">
+    <span class="katex-display">\left| g(\mathbf{x}) - \sum_{j=1}^{N} v_j \cdot \sigma\!\left( \sum_{i} w_{ij} x_i + b_j \right) \right| < \epsilon</span>
+  </div>
+  <div class="warning-box">
+    ⚠️ <strong>한계:</strong> '존재한다'는 증명이지 '찾을 수 있다'는 보장이 아님. 실전에서는 <strong>깊은(deep)</strong> 구조가 <strong>넓은(wide)</strong> 구조보다 기하급수적으로 효율적
+  </div>
+  <aside class="notes">신경망이 정말 모든 문제를 풀 수 있을까요? Cybenko가 증명합니다. 뉴런이 충분하면 임의의 연속 함수를 근사할 수 있습니다. Hornik은 이것이 다층 구조 자체의 성질임을 보였습니다. 다만 이 정리는 가중치가 '존재한다'는 것이지 경사하강법으로 '찾을 수 있다'는 보장은 아닙니다. 실전에서는 좁고 깊은 네트워크가 훨씬 효율적입니다.</aside>
+</section>
+
+<!-- Slide 3: 매니폴드 가설 -->
+<section>
+  <h2>매니폴드 가설: 딥러닝이 작동하는 이유</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>차원의 저주:</strong> 784차원 MNIST를 균일 커버 → 10<sup>784</sup>개 샘플 필요</li>
+        <li><strong>매니폴드 가설:</strong> 현실 데이터는 고차원 공간의 <span style="color: var(--accent2);">저차원 매니폴드</span> 위에 존재</li>
+        <li><strong>MNIST 내재 차원 ≈ 10~15</strong> — 기울기·굵기·크기 등 소수 변수로 설명</li>
+        <li><strong>딥 네트워크:</strong> 각 층이 접힌 매니폴드를 조금씩 <span style="color: var(--accent2);">펼침</span> → 최종 층에서 선형 분리 가능</li>
+      </ul>
+    </div>
+    <div>
+      <img class="diagram" src="/diagrams/week-2/representation-space-10.png" alt="매니폴드 펼침 시각화">
+    </div>
+  </div>
+  <aside class="notes">784차원을 균일 커버하려면 10의 784승개 샘플이 필요하지만, 실제로는 6만 개로 98%를 달성합니다. 매니폴드 가설이 이를 설명합니다. 현실 데이터는 저차원 매니폴드 위에 놓여 있습니다. 딥 네트워크의 각 층은 이 접힌 매니폴드를 조금씩 펼쳐서 최종 층에서 선형 분류가 가능하게 만듭니다.</aside>
+</section>
+
+<!-- Group 2: 역전파와 최적화 -->
+<section>
+  <div class="section-divider">
+    <h2>⚙️ 역전파와 최적화</h2>
+    <p>순전파 · 역전파 · SGD → Adam → AdamW</p>
+  </div>
+</section>
+
+<!-- Slide 4: 순전파와 역전파 -->
+<section>
+  <h2>순전파와 역전파: 학습의 두 바퀴</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>순전파:</strong> 합성함수 <code>ŷ = f₃(f₂(f₁(X)))</code> — 중간값을 메모리에 저장</li>
+        <li><strong>Credit Assignment:</strong> 수백만 가중치 중 어느 것이 얼마나 책임?</li>
+        <li><strong>수치 미분의 한계:</strong> 가중치 100만 개 → 순전파 200만 번 필요</li>
+        <li><strong>역전파의 혁신:</strong> 연쇄 법칙으로 순전파 1번 + 역전파 1번 = 모든 기울기</li>
+      </ul>
+      <div class="insight-box">1986년 Rumelhart, Hinton, Williams의 Nature 논문이 역전파를 대중화 → AI 겨울 종식</div>
+    </div>
+    <div>
+      <img class="diagram" src="/diagrams/week-2/backprop-4.png" alt="계산 그래프와 역전파">
+    </div>
+  </div>
+  <aside class="notes">순전파는 입력이 각 층을 통과하며 예측값을 만드는 합성함수입니다. 역전파는 연쇄 법칙으로 모든 가중치의 기울기를 한 번에 계산합니다. 수치 미분은 가중치당 순전파 2번이 필요해서 비현실적이지만, 역전파는 순전파 1번 + 역전파 1번으로 끝납니다.</aside>
+</section>
+
+<!-- Slide 5: 경사하강법 진화 -->
+<section>
+  <h2>경사하강법의 진화: SGD에서 Adam까지</h2>
+  <ul>
+    <li><strong>Batch GD:</strong> 전체 데이터 → 정확하지만 너무 느림</li>
+    <li><strong>SGD:</strong> 1개씩 → 빠르지만 지그재그 노이즈</li>
+    <li><strong>Mini-batch GD:</strong> 32~256개 묶음 → <span style="color: var(--accent2);">현재 표준</span></li>
+    <li><strong>Momentum:</strong> 관성 추가 → 같은 방향 가속 + 진동 감소</li>
+    <li><strong>Adam:</strong> 각 가중치마다 학습률 자동 조절</li>
+  </ul>
+  <div class="formula-box">
+    <span class="katex-display">w \leftarrow w - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}</span>
+  </div>
+  <aside class="notes">Batch GD는 느리고 SGD는 노이즈가 심합니다. Mini-batch GD가 절충안으로 현재 표준입니다. Momentum은 관성을 추가하고, Adam은 각 가중치마다 학습률을 자동 조절합니다. Adam이 현재 가장 널리 쓰이는 옵티마이저입니다.</aside>
+</section>
+
+<!-- Slide 6: L1 vs L2 정규화 -->
+<section>
+  <h2>L1 vs L2 정규화: 다이아몬드 vs 원</h2>
+  <div class="two-col">
+    <div>
+      <h3>L1 (Lasso)</h3>
+      <ul style="font-size: 0.85em;">
+        <li>벌금: λΣ|wᵢ| (절댓값)</li>
+        <li>기울기: ±λ <strong>(상수)</strong> → 0 근처에서도 밀어내는 힘 일정</li>
+        <li>제약 영역: <strong>다이아몬드</strong> → 꼭짓점이 축 위</li>
+        <li>결과: <span style="color: var(--accent2);">희소(sparse) 해 → 자동 특성 선택</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>L2 (Ridge)</h3>
+      <ul style="font-size: 0.85em;">
+        <li>벌금: λΣwᵢ² (제곱)</li>
+        <li>기울기: 2λw → <strong>0 근처에서 힘 사라짐</strong></li>
+        <li>제약 영역: <strong>원</strong> → 모서리 없음</li>
+        <li>결과: 모든 가중치가 조금씩 살아남 (Weight Decay)</li>
+      </ul>
+    </div>
+  </div>
+  <div class="warning-box">
+    ⚠️ SGD에서는 L2 = Weight Decay이지만, <strong>Adam에서는 다름</strong> → <strong>AdamW</strong> 필수 (BERT, GPT, ViT 표준)
+  </div>
+  <aside class="notes">L2의 기울기 2λw는 0 근처에서 힘이 사라지지만, L1의 기울기 ±λ는 항상 일정해서 가중치를 정확히 0으로 밀어냅니다. 기하학적으로 L2는 원, L1은 다이아몬드입니다. 중요한 포인트: Adam에서는 L2와 Weight Decay가 수학적으로 다릅니다. 그래서 AdamW가 등장했고, 현재 Transformer 모델의 표준 옵티마이저입니다.</aside>
+</section>
+
+<!-- Group 3: 활성화·손실 함수 -->
+<section>
+  <div class="section-divider">
+    <h2>🔥 활성화 함수와 손실 함수</h2>
+    <p>Sigmoid → ReLU · MSE vs Cross-Entropy</p>
+  </div>
+</section>
+
+<!-- Slide 7: 활성화 함수 -->
+<section>
+  <h2>Sigmoid → Tanh → ReLU: 기울기 소실 해결의 역사</h2>
+  <table>
+    <tr><th>비교</th><th>Sigmoid</th><th>Tanh</th><th>ReLU</th></tr>
+    <tr><td>수식</td><td>1/(1+e⁻ᶻ)</td><td>(eᶻ-e⁻ᶻ)/(eᶻ+e⁻ᶻ)</td><td><strong>max(0, z)</strong></td></tr>
+    <tr><td>미분 최대</td><td style="color: #f87171;">0.25</td><td style="color: var(--accent3);">1.0</td><td style="color: var(--accent2);"><strong>1.0</strong></td></tr>
+    <tr><td>포화 문제</td><td style="color: #f87171;">양쪽</td><td style="color: var(--accent3);">양쪽</td><td style="color: var(--accent2);">양수 없음</td></tr>
+    <tr><td>계산 비용</td><td>높음 (eᶻ)</td><td>높음 (eᶻ)</td><td style="color: var(--accent2);"><strong>매우 낮음</strong></td></tr>
+  </table>
+  <div class="insight-box">
+    ReLU: 양수 미분 = 1 → 10층이든 100층이든 1¹⁰⁰ = 1. <strong>기울기가 전혀 줄지 않는다.</strong>
+  </div>
+  <div class="warning-box">
+    ⚠️ Dying ReLU: 음수에 빠지면 영원히 죽음 → Leaky ReLU, PReLU, ELU로 보완
+  </div>
+  <aside class="notes">시그모이드 미분 최대 0.25 → 10층이면 백만 분의 1로 기울기 소실. Tanh은 4배 개선했지만 근본적 해결은 아닙니다. 2010년 ReLU 등장: max(0,z), 양수 미분이 정확히 1. 기울기가 전혀 줄지 않습니다. ReLU가 없었다면 오늘날의 딥러닝은 없었을 겁니다.</aside>
+</section>
+
+<!-- Slide 8: 손실 함수 -->
+<section>
+  <h2>손실 함수: MSE vs Cross-Entropy</h2>
+  <div class="two-col">
+    <div>
+      <h3>왜 다른 함수를 쓰는가?</h3>
+      <p style="font-size: 0.85em;">정답 = 1, 예측 = 0.01일 때:</p>
+      <table>
+        <tr><th>손실 함수</th><th>값</th></tr>
+        <tr><td>MSE</td><td>0.98</td></tr>
+        <tr><td style="color: var(--accent2);"><strong>Cross-Entropy</strong></td><td style="color: var(--accent2);"><strong>4.605</strong></td></tr>
+      </table>
+      <p style="font-size: 0.8em;">CE가 확실한 오답에 <strong>훨씬 큰 벌점</strong></p>
+    </div>
+    <div>
+      <h3>실전 조합</h3>
+      <table>
+        <tr><th>문제</th><th>출력</th><th>손실</th></tr>
+        <tr><td>회귀</td><td>항등</td><td>MSE</td></tr>
+        <tr><td>이진 분류</td><td>Sigmoid</td><td>BCE</td></tr>
+        <tr><td>다중 분류</td><td>Softmax</td><td>CCE</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="formula-box">
+    <span class="katex-display">L_{\text{CE}} = -\sum_{k=1}^{K} y_k \log(\hat{y}_k)</span>
+  </div>
+  <div class="insight-box">핵심: 모든 손실 함수는 <strong>MLE(최대우도추정)</strong>라는 하나의 프레임워크에서 유도된다</div>
+  <aside class="notes">이진 분류에서 정답 1, 예측 0.01이면 MSE는 0.98이지만 CE는 4.605입니다. CE가 확실한 오답에 훨씬 큰 벌점을 줍니다. 깊은 통찰: 모든 손실 함수는 MLE에서 유도됩니다. 출력의 확률 분포 가정에 따라 다른 손실 함수가 나옵니다.</aside>
+</section>
+
+<!-- Group 4: 과적합 방지 -->
+<section>
+  <div class="section-divider">
+    <h2>🛡️ 과적합 방지 전략</h2>
+    <p>Bias-Variance · Dropout · Batch Normalization</p>
+  </div>
+</section>
+
+<!-- Slide 9: 과적합 감지 -->
+<section>
+  <h2>과적합 감지: Training vs Validation Loss</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>과소적합:</strong> 기출도 수능도 못 풀음 <span class="badge badge-blue">Bias↑</span></li>
+        <li><strong>과적합:</strong> 기출 100점, 수능은 틀림 <span class="badge badge-yellow">Variance↑</span></li>
+      </ul>
+      <div class="formula-box" style="font-size: 0.9em;">
+        <span class="katex-display">\text{총 오차} = \text{Bias}^2 + \text{Variance} + \text{노이즈}</span>
+      </div>
+      <ul style="font-size: 0.85em;">
+        <li><strong>감지:</strong> Train Loss ↓↓ + Val Loss ↑ = <span style="color: #f87171;">과적합 시작</span></li>
+        <li><strong>Early Stopping:</strong> Val Loss 최저 시점의 가중치 복원</li>
+      </ul>
+    </div>
+    <div>
+      <img class="diagram" src="/diagrams/week-2/overfitting-16.png" alt="Training vs Validation Loss 곡선">
+    </div>
+  </div>
+  <aside class="notes">시험 비유: 과소적합은 기출도 수능도 못 풀고, 과적합은 기출 100점인데 수능에서 틀립니다. 감지는 Training/Validation Loss 곡선이 갈라지는 지점을 봅니다. Early Stopping이 가장 단순한 해결책으로, Validation Loss가 최저인 시점의 가중치를 복원합니다.</aside>
+</section>
+
+<!-- Slide 10: Dropout과 BN -->
+<section>
+  <h2>Dropout과 Batch Normalization</h2>
+  <div class="two-col">
+    <div>
+      <h3>Dropout</h3>
+      <ul style="font-size: 0.85em;">
+        <li>학습 시 뉴런을 확률 p로 <strong>랜덤 비활성화</strong></li>
+        <li>2<sup>n</sup>개 서브네트워크의 <strong>앙상블 효과</strong></li>
+        <li>co-adaptation 방지 — 정보가 여러 뉴런에 분산</li>
+        <li><strong>Inverted Dropout</strong>(현재 표준): 학습 시 1/(1-p) 스케일</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Batch Normalization</h3>
+      <ul style="font-size: 0.85em;">
+        <li>미니배치 단위로 <strong>평균 0, 분산 1</strong>로 정규화</li>
+        <li>큰 학습률 가능 + 약한 Dropout 효과</li>
+        <li>γ(스케일)·β(시프트)가 <strong>'정규화 강도'를 학습</strong></li>
+        <li>γ=σ, β=μ이면 정규화 완전 취소 = 유연한 구조</li>
+      </ul>
+    </div>
+  </div>
+  <div class="insight-box">
+    실전 조합: ResNet = BN + L2 + Data Aug | Transformer = Dropout + L2 + Early Stopping
+  </div>
+  <aside class="notes">Dropout은 뉴런을 랜덤으로 꺼서 앙상블 효과를 냅니다. BN은 각 층 출력을 정규화하되 γ·β로 정규화 강도를 스스로 학습합니다. 실전에서는 이 기법들을 조합합니다. ResNet은 BN + L2 + Data Augmentation, Transformer는 Dropout + L2 + Early Stopping을 씁니다.</aside>
+</section>
+
+<!-- Closing -->
+<section>
+  <h2>2주차 정리</h2>
+  <table>
+    <tr><th>파트</th><th>핵심 내용</th></tr>
+    <tr><td>신경망 구조</td><td>퍼셉트론 → MLP → 보편 근사 정리 → 매니폴드 가설</td></tr>
+    <tr><td>역전파·최적화</td><td>연쇄 법칙 · SGD → Momentum → Adam → AdamW</td></tr>
+    <tr><td>활성화·손실</td><td>Sigmoid → ReLU · MSE vs CE (모두 MLE)</td></tr>
+    <tr><td>과적합 방지</td><td>Dropout · Batch Normalization · Early Stopping</td></tr>
+  </table>
+  <div style="margin-top: 1em;">
+    <h3>다음 주차: Vision AI 기초 (CNN)</h3>
+    <p style="font-size: 0.85em; color: #94a3b8;">2주차의 신경망 원리를 이미지 도메인에 최적화 — 합성곱으로 지역적 패턴을 계층적으로 학습</p>
+  </div>
+  <div style="margin-top: 0.8em;">
+    <span class="badge badge-purple">역전파</span>
+    <span class="badge badge-green">ReLU</span>
+    <span class="badge badge-yellow">과적합 방지</span>
+  </div>
+  <aside class="notes">오늘 2주차를 정리하겠습니다. 퍼셉트론에서 MLP까지 구조를 배우고, 매니폴드 가설로 이론적 기초를 잡았습니다. 역전파와 연쇄 법칙, SGD에서 AdamW까지의 진화를 추적했고, Sigmoid에서 ReLU로의 혁신, MSE와 CE의 MLE 통합 프레임워크, 그리고 Dropout·BN 등 과적합 방지 전략을 다뤘습니다. 다음 3주차에서는 CNN이 이미지의 공간적 패턴을 어떻게 학습하는지 다루겠습니다.</aside>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: true,
+    showNotes: false,
+    transition: 'slide',
+    plugins: [ RevealNotes ]
+  }).then(() => {
+    renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false},
+        {left: '\\(', right: '\\)', display: false},
+        {left: '\\[', right: '\\]', display: true}
+      ],
+      throwOnError: false
+    });
+  });
+</script>
+</body>
+</html>
