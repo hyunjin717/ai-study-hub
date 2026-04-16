@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import 'katex/dist/katex.min.css'
+import { renderKaTeXInElement } from '@/lib/render-katex'
 import type { QAEntry } from '@/lib/load-content'
 
 interface QAPanelProps {
@@ -92,63 +94,94 @@ export function QAPanel({ questions, onClose }: QAPanelProps) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {questions.map((q, i) => {
-          const isOpen = openIndex === i
-          const diff = DIFFICULTY_COLORS[q.difficulty] || DIFFICULTY_COLORS.basic
-
-          return (
-            <div
-              key={i}
-              style={{
-                border: '1px solid #3f3f46',
-                borderRadius: '8px',
-                overflow: 'hidden',
-              }}
-            >
-              <button
-                onClick={() => setOpenIndex(isOpen ? null : i)}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '12px 16px',
-                  background: isOpen ? '#27272a' : 'transparent',
-                  border: 'none',
-                  color: '#e4e4e7',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '8px',
-                  fontSize: '14px',
-                  lineHeight: '1.5',
-                }}
-              >
-                <span style={{ color: '#3b82f6', flexShrink: 0, marginTop: '2px' }}>
-                  {isOpen ? '▾' : '▸'}
-                </span>
-                <span style={{ flex: 1 }}>{q.question}</span>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                    background: diff.bg,
-                    color: diff.text,
-                    flexShrink: 0,
-                  }}
-                >
-                  {DIFFICULTY_LABELS[q.difficulty] || q.difficulty}
-                </span>
-              </button>
-
-              {isOpen && (
-                <div style={{ padding: '12px 16px 16px 36px', color: '#a1a1aa', fontSize: '14px', lineHeight: '1.6' }}>
-                  {q.answer}
-                </div>
-              )}
-            </div>
-          )
-        })}
+        {questions.map((q, i) => (
+          <QAPanelItem
+            key={i}
+            question={q}
+            isOpen={openIndex === i}
+            onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+          />
+        ))}
       </div>
+    </div>
+  )
+}
+
+function QAPanelItem({
+  question: q,
+  isOpen,
+  onToggle,
+}: {
+  question: QAEntry
+  isOpen: boolean
+  onToggle: () => void
+}) {
+  const questionRef = useRef<HTMLSpanElement>(null)
+  const answerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    renderKaTeXInElement(questionRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (isOpen) {
+      renderKaTeXInElement(answerRef.current)
+    }
+  }, [isOpen])
+
+  const diff = DIFFICULTY_COLORS[q.difficulty] || DIFFICULTY_COLORS.basic
+
+  return (
+    <div
+      style={{
+        border: '1px solid #3f3f46',
+        borderRadius: '8px',
+        overflow: 'hidden',
+      }}
+    >
+      <button
+        onClick={onToggle}
+        style={{
+          width: '100%',
+          textAlign: 'left',
+          padding: '12px 16px',
+          background: isOpen ? '#27272a' : 'transparent',
+          border: 'none',
+          color: '#e4e4e7',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '8px',
+          fontSize: '14px',
+          lineHeight: '1.5',
+        }}
+      >
+        <span style={{ color: '#3b82f6', flexShrink: 0, marginTop: '2px' }}>
+          {isOpen ? '▾' : '▸'}
+        </span>
+        <span ref={questionRef} style={{ flex: 1 }}>{q.question}</span>
+        <span
+          style={{
+            fontSize: '11px',
+            padding: '2px 6px',
+            borderRadius: '4px',
+            background: diff.bg,
+            color: diff.text,
+            flexShrink: 0,
+          }}
+        >
+          {DIFFICULTY_LABELS[q.difficulty] || q.difficulty}
+        </span>
+      </button>
+
+      {isOpen && (
+        <div
+          ref={answerRef}
+          style={{ padding: '12px 16px 16px 36px', color: '#a1a1aa', fontSize: '14px', lineHeight: '1.6', whiteSpace: 'pre-line' }}
+        >
+          {q.answer}
+        </div>
+      )}
     </div>
   )
 }

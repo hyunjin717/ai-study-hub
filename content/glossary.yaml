@@ -303,3 +303,111 @@
   definition: 오즈비에 로그를 취한 값 log(p/(1-p)). 범위가 음의 무한대에서 양의 무한대이며, 시그모이드 함수의 역함수다.
   weeks: [1]
   related: [odds-ratio, sigmoid, logistic-regression]
+
+- id: pixel
+  term: 픽셀 (Pixel)
+  definition: 이미지를 구성하는 가장 작은 단위(picture element). 그레이스케일에서는 0~255의 밝기 값, 컬러에서는 RGB 세 채널의 값을 가진다.
+  weeks: [3]
+  related: [channel, tensor]
+
+- id: channel
+  term: 채널 (Channel)
+  definition: 이미지에서 하나의 색상 성분을 담고 있는 2D 행렬. RGB 이미지는 빨강/초록/파랑 3개 채널로 구성된다.
+  weeks: [3]
+  related: [pixel, tensor]
+
+- id: tensor
+  term: 텐서 (Tensor)
+  definition: 다차원 숫자 배열의 일반적 이름. 0차원은 스칼라, 1차원은 벡터, 2차원은 행렬, 3차원 이상이 텐서.
+  weeks: [3]
+  related: [pixel, channel]
+
+- id: flatten
+  term: 플래튼 (Flatten)
+  definition: 다차원 데이터를 1차원 벡터로 변환하는 연산. 이미지를 MLP에 입력하기 위해 필요하지만 공간 정보가 손실된다.
+  weeks: [3]
+  related: [neural-network, cnn]
+
+- id: feature-map
+  term: 특성 맵 (Feature Map)
+  definition: 합성곱 필터가 이미지에서 추출한 패턴의 위치와 강도를 나타내는 2D 행렬.
+  weeks: [3, 4]
+  related: [convolution, cnn]
+
+- id: stride
+  term: 스트라이드 (Stride)
+  definition: 합성곱 필터가 이미지 위를 이동하는 간격. 스트라이드가 크면 출력 크기가 줄어든다.
+  weeks: [3]
+  related: [convolution, padding]
+
+- id: padding
+  term: 패딩 (Padding)
+  definition: 합성곱 연산 시 입력 가장자리에 값(보통 0)을 추가하여 출력 크기를 조절하는 기법.
+  weeks: [3]
+  related: [convolution, stride]
+
+- id: kernel
+  term: 커널/필터 (Kernel/Filter)
+  definition: 합성곱 연산에서 이미지 위를 슬라이딩하며 특정 패턴을 감지하는 작은 가중치 행렬. 학습을 통해 값이 결정된다.
+  weeks: [3]
+  related: [convolution, feature-map, cnn]
+
+- id: activation-function
+  term: 활성화 함수 (Activation Function)
+  definition: 뉴런의 출력에 비선형성을 부여하는 함수. Sigmoid, ReLU, Tanh, Softmax 등이 있다.
+  weeks: [2, 3]
+  related: [sigmoid, relu]
+
+- id: inductive-bias
+  term: 귀납적 편향 (Inductive Bias)
+  definition: 모델이 학습 전부터 가지고 있는 구조적 가정. CNN은 지역성과 평행 이동 불변성이라는 inductive bias를 내장하고 있다.
+  weeks: [3]
+  related: [cnn, locality, translation-invariance]
+
+- id: locality
+  term: 지역성 (Locality)
+  definition: 가까이 있는 데이터 포인트(픽셀)끼리 서로 관련이 높다는 가정. CNN 필터가 작은 영역만 보는 이유.
+  weeks: [3]
+  related: [inductive-bias, cnn]
+
+- id: translation-invariance
+  term: 평행 이동 불변성 (Translation Invariance)
+  definition: 패턴이 이미지 어디에 위치하든 동일하게 인식하는 성질. CNN의 가중치 공유가 이를 가능하게 한다.
+  weeks: [3]
+  related: [inductive-bias, weight-sharing]
+
+- id: weight-sharing
+  term: 가중치 공유 (Weight Sharing)
+  definition: 같은 필터(가중치)를 입력의 모든 위치에 걸쳐 재사용하는 CNN의 핵심 전략. 파라미터 수를 줄이고 일반화 능력을 향상시킨다.
+  weeks: [3]
+  related: [cnn, translation-invariance, kernel]
+
+- id: lenet
+  term: LeNet-5
+  definition: LeCun이 1998년에 제안한 최초의 실용적 CNN. 손글씨 숫자 인식(MNIST)에 사용되었으며 현대 CNN의 원형이다.
+  weeks: [3]
+  related: [cnn, convolution]
+
+- id: alexnet
+  term: AlexNet
+  definition: 2012년 ImageNet 대회에서 압도적으로 우승한 CNN. GPU 학습, ReLU, Dropout을 도입하여 딥러닝 부흥을 이끌었다.
+  weeks: [3]
+  related: [cnn, relu, dropout]
+
+- id: vggnet
+  term: VGGNet
+  definition: 2014년 Oxford VGG 그룹이 제안한 CNN. 3×3 작은 필터만으로 네트워크를 깊게 쌓아 '깊이의 중요성'을 증명했다.
+  weeks: [3]
+  related: [cnn, alexnet]
+
+- id: googlenet
+  term: GoogLeNet / Inception
+  definition: 2014년 Google이 제안한 CNN. 여러 크기의 필터를 병렬로 사용하는 Inception 모듈로 파라미터 효율성을 극대화했다.
+  weeks: [3]
+  related: [cnn, vggnet]
+
+- id: imagenet
+  term: ImageNet
+  definition: 약 1,400만 장의 레이블된 이미지로 구성된 대규모 데이터셋. 1,000개 클래스. ILSVRC 대회의 기반으로 CNN 발전의 벤치마크 역할을 했다.
+  weeks: [3, 4]
+  related: [cnn, transfer-learning]

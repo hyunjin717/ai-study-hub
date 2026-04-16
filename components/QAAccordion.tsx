@@ -76,8 +76,13 @@ function QAItem({
   isOpen: boolean
   onToggle: () => void
 }) {
+  const questionRef = useRef<HTMLSpanElement>(null)
   const answerRef = useRef<HTMLDivElement>(null)
   const insightRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    renderKaTeXInElement(questionRef.current)
+  }, [])
 
   useEffect(() => {
     if (isOpen) {
@@ -95,7 +100,7 @@ function QAItem({
         className="w-full text-left p-3 flex items-start gap-2 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
       >
         <span className="text-gray-400 mt-0.5">{isOpen ? '▾' : '▸'}</span>
-        <span className="text-sm font-medium text-gray-800 dark:text-gray-200">
+        <span ref={questionRef} className="text-sm font-medium text-gray-800 dark:text-gray-200">
           {q.question}
         </span>
         <span

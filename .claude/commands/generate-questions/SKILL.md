@@ -53,6 +53,8 @@ MDX 콘텐츠에서 다루지 않았지만 교수가 물어볼 수 있는 영역
 - 각 질문에 answer, sources (Cite ID), key_insight (핵심 통찰 1줄) 포함
 - **answer 깊이:** 5-7문장. 마지막 문장은 "**왜 중요한가:**"로 시작하여 다음 주차 연결 또는 실무 의미를 설명
 - **수식:** KaTeX 문법 사용. inline: `$...$`, block: `$$...$$`. 텍스트 수식(`SUM_i`, `x^2`) 금지
+- **question/key_insight 필드의 수식:** YAML quoted string 안에서는 백슬래시를 이중 이스케이프해야 한다. 예: `"$\\sigma(x)$"`, `"$\\frac{a}{b}$"`. block scalar(`|`) 안에서는 단일 백슬래시 사용: `$\sigma(x)$`
+- **절대 금지:** question, answer, key_insight 필드에서 수식을 텍스트로 표기하지 않는다. 예: `σ(wx+b)` → `$\sigma(wx+b)$`, `∂L/∂w` → `$\frac{\partial L}{\partial w}$`, `O(n)` → `$O(n)$`
 - **section_refs:** 각 질문에 관련 MDX 섹션 참조를 포함. MDX 콘텐츠의 heading을 읽어 github-slugger 규칙(한글 유지, 공백→하이픈, 소문자)으로 heading id를 파싱하여 매핑
 - --type 필터가 있으면 해당 유형만 생성
 - --append 모드면 기존 질문과 중복되지 않는 것만 생성

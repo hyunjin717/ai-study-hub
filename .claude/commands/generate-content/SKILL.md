@@ -104,6 +104,22 @@ npx tsx scripts/check-content-quality.ts --file content/weeks/week-{N}/{slug}.md
 
 점수가 7.0 미만이면 경고.
 
+### Step 8: HTML Export (외부 공유용)
+
+완성된 MDX 파일을 이미지·수식 포함 standalone HTML로 변환한다:
+
+```bash
+python3 scripts/mdx-to-html.py --week {N}
+```
+
+이 스크립트는 `content/weeks/week-{N}/` 의 모든 MDX를 `content/presentations/week-{N}-lectures/` 에 HTML로 변환한다:
+- 이미지를 base64 data URI로 임베딩 (외부 파일 참조 없이 단일 파일로 공유 가능)
+- KaTeX CDN으로 수식 렌더링
+- `<Term>`, `<Cite>` 등 MDX 컴포넌트를 HTML로 변환
+- 다크 테마 스타일 적용
+
+`--topic` 모드로 단일 토픽만 처리한 경우에도 해당 주차 전체를 재생성한다 (다른 토픽 파일이 이미 존재하므로 빠르게 완료됨).
+
 ## 완료 출력
 
 ```

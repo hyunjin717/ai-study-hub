@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이미지 데이터 특성 — Week 2 | AI Study Hub</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent: #818cf8;
+    --accent2: #34d399;
+    --accent3: #fbbf24;
+    --border: rgba(255,255,255,0.08);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 17px;
+    line-height: 1.8;
+    padding: 0;
+  }
+  .container {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 3em 2em 5em;
+  }
+  h1 {
+    font-size: 2em;
+    color: var(--accent);
+    font-weight: 800;
+    margin-bottom: 0.3em;
+    line-height: 1.3;
+  }
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 0.95em;
+    margin-bottom: 2.5em;
+    padding-bottom: 1.5em;
+    border-bottom: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 1.5em;
+    color: var(--accent);
+    font-weight: 700;
+    margin-top: 2.5em;
+    margin-bottom: 0.6em;
+    padding-bottom: 0.3em;
+    border-bottom: 2px solid rgba(129,140,248,0.3);
+  }
+  h3 {
+    font-size: 1.15em;
+    color: var(--accent2);
+    font-weight: 600;
+    margin-top: 1.8em;
+    margin-bottom: 0.5em;
+  }
+  h4 {
+    font-size: 1.05em;
+    color: var(--accent3);
+    font-weight: 600;
+    margin-top: 1.5em;
+    margin-bottom: 0.4em;
+  }
+  p { margin-bottom: 1em; }
+  strong { color: #f1f5f9; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    background: var(--surface);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    color: var(--accent2);
+  }
+  pre {
+    background: var(--surface);
+    padding: 1.2em;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 1em 0;
+    border: 1px solid var(--border);
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: var(--text);
+  }
+  ul, ol {
+    margin: 0.5em 0 1em 1.5em;
+  }
+  li {
+    margin-bottom: 0.4em;
+  }
+  blockquote {
+    border-left: 4px solid var(--accent);
+    padding: 0.6em 1.2em;
+    margin: 1em 0;
+    background: rgba(129,140,248,0.06);
+    border-radius: 0 8px 8px 0;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+  blockquote p { margin-bottom: 0.3em; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1em 0;
+    font-size: 0.92em;
+  }
+  th {
+    background: rgba(129,140,248,0.15);
+    padding: 0.6em 0.8em;
+    border: 1px solid var(--border);
+    text-align: left;
+    font-weight: 600;
+    color: #f1f5f9;
+  }
+  td {
+    padding: 0.5em 0.8em;
+    border: 1px solid var(--border);
+  }
+  tr:nth-child(even) td {
+    background: rgba(255,255,255,0.02);
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    margin: 1.5em auto;
+    display: block;
+  }
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.5em 0;
+  }
+  .term {
+    color: var(--accent2);
+    font-weight: 600;
+    border-bottom: 1px dotted var(--accent2);
+    cursor: help;
+  }
+  .cite {
+    display: inline-block;
+    font-size: 0.75em;
+    color: var(--text-muted);
+    vertical-align: super;
+    margin-left: 2px;
+  }
+  .cite::before { content: '['; }
+  .cite::after { content: ']'; }
+  .math-display {
+    overflow-x: auto;
+    padding: 0.8em 0;
+    margin: 0.5em 0;
+    text-align: center;
+  }
+  /* KaTeX display overrides */
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.5em 0;
+  }
+  .katex { font-size: 1.05em; }
+  /* Mobile */
+  @media (max-width: 600px) {
+    .container { padding: 1.5em 1em 3em; }
+    h1 { font-size: 1.5em; }
+    h2 { font-size: 1.25em; }
+    table { font-size: 0.82em; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>이미지 데이터 특성</h1>
+<div class="subtitle">Week 3 — AI Study Hub</div>
+<h2>이 토픽을 공부하는 이유</h2>
+<p>1주차에서 <span class="term" title="normalization">정규화</span>(서로 다른 단위의 데이터를 같은 범위로 맞추는 것)와 <span class="term" title="encoding">인코딩</span>(문자 데이터를 숫자로 바꾸는 것)을 배웠다.
+숫자로 된 표 데이터를 다루는 것은 비교적 간단했다.</p>
+<p>그런데 우리가 진짜 풀고 싶은 문제 — 사진에서 고양이를 찾거나, 자율주행 차량이 신호등을 인식하거나, 의료 영상에서 종양을 발견하는 것 — 는 모두 <strong>이미지</strong> 데이터를 다뤄야 한다.
+이미지는 숫자 표와는 전혀 다른 구조를 가지고 있다.
+이 토픽에서는 "컴퓨터가 이미지를 어떻게 숫자로 이해하는가"에서 출발해, "왜 2주차에서 배운 <span class="term" title="neural-network">신경망</span>(뉴런을 본뜬 계산 단위들을 여러 층으로 쌓아 만든 모델)으로는 이미지를 잘 다룰 수 없는가"까지 도달한다.
+이 한계를 이해해야, 다음 토픽에서 배울 <span class="term" title="cnn">CNN</span>(합성곱 신경망)이 왜 필요한지 납득할 수 있다.
+<span class="cite">cs231n</span></p>
+<hr />
+<h2>이미지는 숫자 배열이다</h2>
+<h3>문제: "컴퓨터는 이미지를 어떻게 이해할까?"</h3>
+<p>사람은 사진 한 장을 보면 즉시 "고양이다", "풍경이다"를 인식한다.
+하지만 컴퓨터에게 이미지는 그냥 <strong>숫자의 나열</strong>이다.
+컴퓨터가 이미지를 "본다"는 것은, 이 숫자들에서 의미 있는 패턴을 찾아내는 것이다.</p>
+<h3>시도: "픽셀이라는 작은 점으로 쪼개자"</h3>
+<p>이미지를 작은 점으로 쪼개면 각 점의 밝기를 숫자로 표현할 수 있다.
+이 작은 점 하나하나를 <span class="term" title="pixel">픽셀</span>(pixel, picture element의 줄임말 — 이미지를 구성하는 가장 작은 단위)이라고 한다.</p>
+<p><strong>그레이스케일 이미지(흑백 이미지):</strong></p>
+<p>가장 단순한 형태다.
+각 픽셀은 0(완전한 검정)부터 255(완전한 흰색)까지의 정수 하나로 표현된다.
+8비트(bit — 0 또는 1 하나를 담는 가장 작은 정보 단위)로 표현하므로 $2^8 = 256$단계의 밝기를 구분할 수 있다.</p>
+<p>가로 28픽셀, 세로 28픽셀인 흑백 손글씨 이미지(MNIST 데이터셋)는 $28 \times 28 = 784$개의 숫자로 이루어진 2차원 행렬이다.</p>
+<p><strong>컬러 이미지(RGB):</strong></p>
+<p>컬러 이미지는 빨강(Red), 초록(Green), 파랑(Blue) 세 가지 <span class="term" title="channel">채널</span>(channel — 하나의 색상 성분을 담고 있는 2D 행렬)로 구성된다.
+각 채널은 그레이스케일처럼 0~255 값을 가진 2D 행렬이고, 세 채널을 겹치면 풀컬러가 된다.</p>
+<p><div class="math-display">$$
+\text{컬러 이미지} = \underbrace{R}_{\text{빨강 채널}} + \underbrace{G}_{\text{초록 채널}} + \underbrace{B}_{\text{파랑 채널}}
+$$</div></p>
+<p>세 채널의 조합으로 $256 \times 256 \times 256 = 16{,}777{,}216$가지 — 약 1,677만 가지 색상을 표현할 수 있다.</p>
+<h3>한계: "숫자가 너무 많다"</h3>
+<p>해상도가 올라가면 숫자의 양이 폭발적으로 증가한다.</p>
+<table>
+<thead>
+<tr>
+<th>이미지</th>
+<th>해상도</th>
+<th>채널</th>
+<th>총 숫자 개수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MNIST 손글씨</td>
+<td>28 × 28</td>
+<td>1 (흑백)</td>
+<td>784</td>
+</tr>
+<tr>
+<td>CIFAR-10</td>
+<td>32 × 32</td>
+<td>3 (RGB)</td>
+<td>3,072</td>
+</tr>
+<tr>
+<td>ImageNet</td>
+<td>224 × 224</td>
+<td>3 (RGB)</td>
+<td>150,528</td>
+</tr>
+<tr>
+<td>Full HD 사진</td>
+<td>1920 × 1080</td>
+<td>3 (RGB)</td>
+<td>6,220,800</td>
+</tr>
+</tbody>
+</table>
+<p>Full HD 사진 한 장이 <strong>620만 개</strong>의 숫자다.
+이 숫자들을 효율적으로 다루려면 체계적인 데이터 구조가 필요하다.</p>
+<h3>해결: "텐서(Tensor)로 체계적으로 표현하자"</h3>
+<p>이미지를 <span class="term" title="tensor">텐서</span>(tensor — 다차원 숫자 배열. 1차원은 벡터, 2차원은 행렬, 3차원 이상이 텐서)로 표현하면 깔끔하게 정리된다.</p>
+<table>
+<thead>
+<tr>
+<th>데이터 유형</th>
+<th>텐서 형태</th>
+<th>예시</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>흑백 이미지 1장</td>
+<td>(높이, 너비)</td>
+<td>(28, 28)</td>
+</tr>
+<tr>
+<td>컬러 이미지 1장</td>
+<td>(높이, 너비, 채널)</td>
+<td>(224, 224, 3)</td>
+</tr>
+<tr>
+<td>이미지 N장 묶음</td>
+<td>(개수, 높이, 너비, 채널)</td>
+<td>(32, 224, 224, 3)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>AI 도구(프레임워크)마다 채널 순서가 다르다:</strong></p>
+<p>한 가지 주의할 점이 있다.
+AI 모델을 만들 때 쓰는 도구(프레임워크)에 따라 텐서의 축 순서가 다르다.
+TensorFlow/Keras라는 도구는 채널을 마지막에 놓고, PyTorch라는 도구는 채널을 앞에 놓는다.</p>
+<p><div class="math-display">$$
+\text{TensorFlow: } (N, H, W, C) \quad \text{vs} \quad \text{PyTorch: } (N, C, H, W)
+$$</div></p>
+<p>여기서 N은 이미지 개수, H는 높이, W는 너비, C는 채널 수를 의미한다.
+같은 이미지 데이터라도 도구에 따라 축 순서를 맞춰줘야 한다.
+<span class="cite">goodfellow2016</span></p>
+<h3>현재 트렌드</h3>
+<p>최근의 <span class="term" title="transformer">트랜스포머</span>(문장처럼 순서가 있는 데이터를 병렬로 처리하는 신경망 구조) 기반 Vision 모델(ViT)은 이미지를 통째로 다루지 않고 $16 \times 16$ 크기의 작은 <strong>패치(patch — 이미지를 바둑판처럼 잘라낸 조각)</strong>로 나눈 뒤, 이 조각들을 마치 문장 속 단어처럼 하나씩 순서대로 처리한다.
+이미지를 "문장처럼" 다루는 새로운 접근인데, 이 방법도 결국 각 패치는 숫자 배열(텐서)이라는 점은 동일하다.</p>
+<hr />
+<h2>이미지를 MLP에 넣으면 무슨 일이 벌어지는가</h2>
+<h3>문제: "이미지를 분류하고 싶다"</h3>
+<p>손글씨 숫자 이미지를 보고 0~9 중 어떤 숫자인지 맞추는 문제를 생각해보자.
+2주차에서 배운 <span class="term" title="neural-network">MLP</span>(다층 퍼셉트론 — 여러 층의 뉴런을 쌓아서 입력과 출력 사이의 복잡한 관계를 학습하는 신경망)에 이미지를 넣으려면 어떻게 해야 할까?</p>
+<h3>시도: "이미지를 일렬로 펴서 MLP에 넣자"</h3>
+<p>MLP의 입력은 1차원 벡터(숫자를 한 줄로 나열한 것)여야 한다.
+$28 \times 28$ 이미지를 일렬로 펴면(이 과정을 <span class="term" title="flatten">Flatten</span>(플래튼 — 다차원 데이터를 1차원, 즉 한 줄짜리 숫자 나열로 쭉 펴는 것)이라 한다) 길이 784의 벡터가 된다.</p>
+<p><div class="math-display">$$
+\underbrace{\begin{bmatrix} 0 & 128 & 255 \\ 64 & 192 & 32 \\ \vdots & \vdots & \vdots \end{bmatrix}}_{28 \times 28 \text{ 행렬}} \xrightarrow{\text{Flatten}} \underbrace{[0, 128, 255, 64, 192, 32, \ldots]}_{784\text{개의 1차원 벡터}}
+$$</div></p>
+<p>실제로 MNIST(28x28 흑백, 784차원)에서는 이 방법이 꽤 잘 작동한다.
+단순한 MLP로도 약 98%의 정확도를 달성할 수 있다.</p>
+<h3>한계 1: "파라미터가 폭발한다"</h3>
+<p>문제는 이미지가 커질 때 벌어진다.</p>
+<p>ImageNet 크기 이미지($224 \times 224 \times 3 = 150{,}528$차원)를 MLP에 넣고 첫 번째 은닉층(입력층과 출력층 사이에 숨어있는 중간 계산 층)에 뉴런(하나의 계산 단위) 1,000개만 놓아도:</p>
+<p><div class="math-display">$$
+\text{파라미터 수} = 150{,}528 \times 1{,}000 = 150{,}528{,}000 \approx \textbf{1.5억 개}
+$$</div></p>
+<p><strong>첫 번째 층 하나에만 1.5억 개의 파라미터</strong>가 필요하다.
+이렇게 많은 파라미터를 학습하려면 엄청난 양의 데이터와 메모리가 필요하고, <span class="term" title="overfitting">과적합</span>(학습 데이터를 외워버려서 새 데이터에서 성능이 떨어지는 현상)에 빠질 위험이 크다.
+<span class="cite">goodfellow2016</span></p>
+<h3>한계 2: "공간 정보가 사라진다"</h3>
+<p>더 근본적인 문제가 있다.
+이미지에서 인접한 픽셀은 서로 관련이 있다 — 고양이 귀의 윤곽선은 연속된 픽셀들이 모여서 형성된다.</p>
+<p>그런데 Flatten하면 이 <strong>공간적 관계가 완전히 파괴</strong>된다.</p>
+<p>원본 이미지에서 1번째 줄의 마지막 픽셀과 2번째 줄의 첫 픽셀은 바로 위아래 이웃이다.
+하지만 Flatten하면 이 두 픽셀 사이에 한 줄의 너비(28개 픽셀)만큼의 거리가 생긴다.
+MLP는 이 두 픽셀이 원래 이웃이었다는 사실을 전혀 알 수 없다.</p>
+<p>고양이 사진을 왼쪽 위에서 오른쪽 아래로 몇 픽셀만 옮겨도, Flatten된 벡터는 완전히 달라진다.
+사람은 "같은 고양이를 살짝 옮겼을 뿐"이라고 인식하지만, MLP에게는 <strong>전혀 다른 입력</strong>이다.</p>
+<h3>해결 예고: "공간 구조를 보존하는 새로운 구조가 필요하다"</h3>
+<table>
+<thead>
+<tr>
+<th>비교 항목</th>
+<th>MLP (Flatten)</th>
+<th>필요한 해결책</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>공간 정보</td>
+<td>완전히 손실</td>
+<td>2D 구조 보존</td>
+</tr>
+<tr>
+<td>파라미터 수</td>
+<td>입력 차원에 비례하여 폭발</td>
+<td>가중치 공유로 절감</td>
+</tr>
+<tr>
+<td>이동 인식</td>
+<td>위치가 바뀌면 다른 입력</td>
+<td>위치에 상관없이 같은 패턴 인식</td>
+</tr>
+</tbody>
+</table>
+<p>이 세 가지 문제를 동시에 해결하는 구조가 바로 다음 토픽에서 배울 <strong>CNN(합성곱 신경망)</strong>이다.
+CNN은 작은 <span class="term" title="convolution">필터</span>(filter — 이미지 위를 창문처럼 미끄러지며 패턴을 탐지하는 작은 행렬)를 이미지 전체에 걸쳐 공유해서 사용하므로, 파라미터 수를 극적으로 줄이면서 공간 정보도 보존한다.
+<span class="cite">lecun1998</span></p>
+<hr />
+<h2>이미지 전처리: 모델에 넣기 전에 해야 할 일</h2>
+<h3>문제: "이미지마다 크기도 밝기도 다르다"</h3>
+<p>현실의 이미지는 제각각이다.
+스마트폰 사진은 4032×3024일 수 있고, 웹 이미지는 200×150일 수 있다.
+실내 사진은 어둡고, 실외 사진은 밝다.
+이런 이미지들을 그대로 모델에 넣으면 학습이 불안정해진다.</p>
+<h3>시도: "크기 맞추기와 정규화"</h3>
+<p><strong>1. 리사이즈 (Resize — 크기 변경):</strong></p>
+<p>모든 이미지를 같은 크기로 맞춘다.
+CNN의 표준 입력 크기인 $224 \times 224$로 맞추는 것이 일반적이다.
+비율이 다른 이미지는 가운데 부분만 잘라내거나(center crop), 비율을 유지하며 축소한 뒤 빈 부분을 특정 값으로 채운다(padding).</p>
+<p><strong>2. 정규화 (Normalization):</strong></p>
+<p>1주차에서 배운 것처럼, 서로 다른 범위의 값을 일정한 범위로 맞추면 <span class="term" title="gradient-descent">경사하강법</span>(기울기를 따라 조금씩 최적값을 찾아가는 학습 방법)이 더 안정적으로 수렴한다.</p>
+<p>가장 기본적인 방법은 0~255 범위를 0~1로 바꾸는 것이다:</p>
+<p><div class="math-display">$$
+x_{\text{normalized}} = \frac{x}{255}
+$$</div></p>
+<p>즉, 각 픽셀 값을 255로 나누어 모든 값이 0에서 1 사이가 되도록 만든다.</p>
+<p>더 정교한 방법은 채널별로 평균과 표준편차를 맞추는 <strong>표준화(Standardization)</strong>다:</p>
+<p><div class="math-display">$$
+x_{\text{standardized}} = \frac{x - \mu}{\sigma}
+$$</div></p>
+<p>여기서 $\mu$(뮤)는 평균, $\sigma$(시그마)는 표준편차(데이터가 평균으로부터 얼마나 퍼져있는지를 나타내는 값)다.
+쉽게 말하면, 각 픽셀 값에서 평균을 빼고 표준편차로 나누어, 데이터의 중심을 0으로, 퍼짐 정도를 1로 맞추는 과정이다.</p>
+<h3>한계: "데이터셋마다 통계가 다르다"</h3>
+<p>자기 데이터셋의 평균과 표준편차를 직접 계산해야 할까?
+작은 데이터셋에서는 통계가 불안정할 수 있다.</p>
+<h3>해결: "ImageNet 통계를 표준으로 사용"</h3>
+<p>대부분의 컴퓨터 비전 실무에서는 ImageNet(약 1,400만 장의 이미지를 모아놓은 대규모 데이터셋)에서 계산한 통계를 표준으로 사용한다:</p>
+<table>
+<thead>
+<tr>
+<th>채널</th>
+<th>평균 ($\mu$)</th>
+<th>표준편차 ($\sigma$)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Red</td>
+<td>0.485</td>
+<td>0.229</td>
+</tr>
+<tr>
+<td>Green</td>
+<td>0.456</td>
+<td>0.224</td>
+</tr>
+<tr>
+<td>Blue</td>
+<td>0.406</td>
+<td>0.225</td>
+</tr>
+</tbody>
+</table>
+<p>특히 ImageNet으로 <span class="term" title="transfer-learning">사전 학습된 모델</span>(대규모 데이터로 미리 학습해둔 모델)을 가져다 쓸 때는, 반드시 이 모델이 학습할 때 사용한 정규화 통계를 동일하게 적용해야 한다.
+통계가 다르면 입력 분포가 달라져서 성능이 크게 떨어진다.</p>
+<h3>현재 트렌드</h3>
+<p>현대 컴퓨터 비전에서는 전처리 과정을 자동화하는 라이브러리(코드 도구 모음)를 사용한다.
+대표적으로 <code>torchvision.transforms</code>(PyTorch용 이미지 전처리 도구)나 <code>albumentations</code>(다양한 이미지 변환을 지원하는 전처리 전문 도구) 같은 것들이 있다.
+리사이즈, 정규화, 그리고 4주차에서 배울 <strong>데이터 증강</strong>(이미지를 회전/뒤집기/색상 변환하여 학습 데이터를 늘리는 기법)까지 하나의 파이프라인으로 묶어 처리한다.
+<span class="cite">cs231n</span></p>
+<hr />
+<h2>정리: 다음 단계로</h2>
+<p>이 토픽에서 배운 핵심:</p>
+<ol>
+<li><strong>이미지는 숫자 배열(텐서)이다</strong> — 그레이스케일은 (H, W), 컬러는 (H, W, 3)</li>
+<li><strong>MLP에 이미지를 넣으면 문제가 생긴다</strong> — 파라미터 폭발 + 공간 정보 손실</li>
+<li><strong>전처리가 필수다</strong> — 리사이즈, 정규화, ImageNet 통계</li>
+</ol>
+<p>MLP의 한계인 "공간 정보 손실"과 "파라미터 폭발"을 해결하기 위해 등장한 것이 <a href="/week/3/cnn">CNN(합성곱 신경망)</a>이다.
+CNN은 이미지의 2D 구조를 보존하면서, 작은 필터를 공유하여 파라미터 수를 극적으로 줄인다.
+다음 토픽에서 이 구조가 어떻게 작동하는지 상세히 알아본다.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  renderMathInElement(document.body, {
+    delimiters: [
+      {left: "$$", right: "$$", display: true},
+      {left: "$", right: "$", display: false}
+    ],
+    throwOnError: false
+  });
+});
+</script>
+</body>
+</html>
