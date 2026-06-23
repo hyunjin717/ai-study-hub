@@ -1,0 +1,294 @@
+metadata:
+  week: 3
+  generated_at: "2026-04-23T16:05:00Z"
+  total_questions: 17
+  by_type:
+    why: 3
+    mechanism: 5
+    tradeoff: 4
+    connection: 3
+    counterfactual: 2
+  by_difficulty:
+    basic: 4
+    intermediate: 7
+    advanced: 6
+
+questions:
+  # ─── 이미지 데이터 특성 (image-data) ───
+
+  - id: "w3-image-data-why-1"
+    question: "왜 이미지를 MLP에 직접 넣으면 안 되나요? 구체적으로 어떤 문제가 발생하나요?"
+    type: why
+    difficulty: basic
+    topics: ["w3-image-data"]
+    section_refs:
+      - slug: "image-data"
+        week: 3
+        heading: "이미지를-mlp에-넣으면-무슨-일이-벌어지는가"
+        label: "MLP의 두 가지 한계"
+      - slug: "image-data"
+        week: 3
+        heading: "이미지는-숫자-배열이다"
+        label: "이미지의 텐서 표현"
+    answer: |
+      두 가지 근본적 문제가 발생합니다. 첫째는 파라미터 폭발입니다. $224 \times 224 \times 3$ 이미지를 Flatten하면 150,528차원 벡터가 되고, 첫 은닉층에 뉴런 1,000개만 놓아도 $150{,}528 \times 1{,}000 \approx 1.5$억 개의 파라미터가 필요합니다. float32 기준 첫 층만 600MB, 기울기와 옵티마이저 상태까지 합치면 2~3GB가 묶이고, 이 규모를 과적합 없이 학습하려면 수천만 장의 레이블 데이터가 필요합니다. 둘째는 공간 정보 손실입니다. Flatten은 2D 이미지를 1D 벡터로 쫙 펴는 연산인데, 원래 인접했던 픽셀이 1D 공간에선 멀리 떨어지게 되어 공간 관계가 완전히 파괴됩니다. 결과적으로 같은 고양이를 몇 픽셀 옮긴 이미지가 MLP에겐 완전히 다른 입력이 됩니다. **왜 중요한가:** 이 두 한계가 CNN이 등장한 이유이고, CNN의 세 가지 핵심 설계(가중치 공유·지역적 연결·2D 구조 보존)는 각각 이 문제들을 겨냥한 해법입니다.
+    sources: ["goodfellow2016", "cs231n"]
+    key_insight: "MLP가 이미지에 안 맞는 이유는 '연산 비용'과 '공간 구조 파괴' 두 가지다."
+
+  - id: "w3-image-data-mechanism-1"
+    question: "Flatten 연산이 정확히 어떤 방식으로 공간 정보를 파괴하나요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w3-image-data"]
+    section_refs:
+      - slug: "image-data"
+        week: 3
+        heading: "이미지를-mlp에-넣으면-무슨-일이-벌어지는가"
+        label: "한계 2: 공간 정보가 사라진다"
+    answer: |
+      Flatten은 2D 행렬 $\mathbf{X} \in \mathbb{R}^{H \times W}$을 1D 벡터 $\mathbf{x} \in \mathbb{R}^{HW}$로 행 우선(row-major)으로 나열합니다. 예를 들어 $28 \times 28$ 이미지에서 1행 마지막 픽셀 $X_{1,28}$과 2행 첫 픽셀 $X_{2,1}$은 원래 바로 위아래 이웃이지만, Flatten 후에는 $x_{28}$과 $x_{29}$가 되어 언뜻 가까워 보이지만 실제로 2D 공간에선 전혀 다른 방향의 이웃이었습니다. 더 심각한 건, 원래 열 방향 이웃이었던 $X_{1,1}$과 $X_{2,1}$은 Flatten 후 $x_1$과 $x_{29}$로 28칸이나 떨어지게 됩니다. MLP는 '어떤 입력 차원이 어떤 입력 차원과 이웃이었는지'를 전혀 알 수 없고, 위치별로 가중치가 전부 별개이므로 이동된 패턴을 학습한 위치에서만 인식합니다. **왜 중요한가:** 이 공간 관계 파괴가 CNN의 지역적 연결·가중치 공유 가정이 필요한 이론적 근거이며, 이 원리를 이해해야 CNN이 왜 이미지에 구조적으로 적합한지를 Inductive Bias 관점에서 정확히 설명할 수 있습니다.
+    sources: ["goodfellow2016", "cs231n"]
+    key_insight: "Flatten은 '수치는 보존하지만 위상(topology)을 파괴한다'. 이것이 MLP가 이미지 이동에 취약한 수학적 이유다."
+
+  - id: "w3-image-data-tradeoff-1"
+    question: "PyTorch는 $(N, C, H, W)$, TensorFlow는 $(N, H, W, C)$로 축 순서가 다른데, 어떤 트레이드오프가 있나요?"
+    type: tradeoff
+    difficulty: intermediate
+    topics: ["w3-image-data"]
+    section_refs:
+      - slug: "image-data"
+        week: 3
+        heading: "이미지는-숫자-배열이다"
+        label: "AI 도구마다 채널 순서가 다르다"
+    answer: |
+      채널 우선(NCHW, PyTorch)은 같은 채널의 모든 픽셀이 메모리 상 연속이어서 cuDNN 같은 GPU 라이브러리가 채널 방향 벡터화·블록 연산을 효율적으로 수행할 수 있습니다. 학습 성능이 빠르고 대부분 NVIDIA GPU 커널이 이 레이아웃에 최적화되어 있습니다. 반면 채널 마지막(NHWC, TensorFlow)은 한 픽셀의 RGB 값이 메모리 상 붙어 있어서 이미지 I/O·시각화·전통 CV 라이브러리(OpenCV, PIL)와 자연스럽게 호환되고, CPU와 모바일 환경(TFLite, Core ML)에서 캐시 효율이 좋습니다. 실무에선 PyTorch가 데이터 로더에서 NHWC로 이미지를 읽어 `permute(0, 3, 1, 2)`로 NCHW 변환 후 GPU에 올립니다. 최근 PyTorch 2.x는 `channels_last` 메모리 형식으로 NHWC도 네이티브 지원해서 Tensor Cores 효율을 높이는 옵션이 생겼습니다. **왜 중요한가:** 이 축 순서 오류는 실무에서 가장 흔한 shape mismatch 버그 원인이고, 사전학습 모델 이식이나 ONNX 변환 시 반드시 확인해야 하는 지점입니다.
+    sources: ["cs231n"]
+    key_insight: "NCHW는 GPU 연산 친화, NHWC는 이미지 I/O 친화. 둘 다 '수학적으로 같은 데이터'지만 메모리 레이아웃이 성능을 가른다."
+
+  - id: "w3-image-data-connection-1"
+    question: "1주차에서 배운 정규화와 이미지 전처리에서의 정규화는 어떻게 연결되나요?"
+    type: connection
+    difficulty: intermediate
+    topics: ["w3-image-data", "w1-preprocessing"]
+    section_refs:
+      - slug: "image-data"
+        week: 3
+        heading: "이미지-전처리-모델에-넣기-전에-해야-할-일"
+        label: "이미지 정규화와 표준화"
+    answer: |
+      1주차 정규화의 핵심 원리 — 서로 다른 범위의 특성을 같은 범위로 맞춰 경사하강법이 안정적으로 수렴하게 하는 것 — 이 이미지에도 그대로 적용됩니다. 다만 이미지는 모든 픽셀이 이미 0~255로 같은 범위라서 1주차의 Min-Max 정규화는 단순히 $x/255$로 0~1 범위 변환으로 축약됩니다. 더 정교한 방법은 채널별 표준화 $x_{\text{std}} = (x - \mu)/\sigma$인데, 여기서 $\mu$와 $\sigma$를 자체 데이터가 아닌 ImageNet 통계(R 채널 $\mu=0.485, \sigma=0.229$ 등)를 쓰는 이유는 사전학습 모델을 재활용할 때 그 모델이 학습한 입력 분포를 맞춰야 첫 층 Activation이 어긋나지 않기 때문입니다. 만약 자체 통계를 쓰면 입력 분포가 학습 때와 달라져 성능이 크게 떨어집니다. **왜 중요한가:** 이 연결을 이해하면 4주차 Transfer Learning에서 왜 전처리 파이프라인까지 사전학습 모델과 동일해야 하는지 자연스럽게 이어지고, 1주차의 '데이터 전처리는 모델 성능의 50%'라는 원칙이 Vision에서도 동일하게 작동함을 확인할 수 있습니다.
+    sources: ["cs231n", "goodfellow2016"]
+    key_insight: "정규화는 '모델이 학습한 입력 분포와 추론 시 입력 분포를 일치시키는 것'. 통계는 모델에 종속된다."
+
+  # ─── CNN 구조 (cnn) ───
+
+  - id: "w3-cnn-mechanism-1"
+    question: "합성곱 연산은 구체적으로 어떻게 작동하나요? 수직 엣지 필터를 예로 설명해주세요."
+    type: mechanism
+    difficulty: basic
+    topics: ["w3-cnn"]
+    section_refs:
+      - slug: "cnn"
+        week: 3
+        heading: "합성곱convolution-필터로-패턴을-찾는다"
+        label: "합성곱 연산의 정의"
+    answer: |
+      합성곱은 작은 필터 $\mathbf{K} \in \mathbb{R}^{F \times F}$를 이미지 $\mathbf{I}$ 위에서 한 칸씩 슬라이딩하면서 각 위치에서 요소별 곱의 합을 계산하는 연산입니다. 수식으로는 $(\mathbf{I} * \mathbf{K})_{i,j} = \sum_{m=0}^{F-1} \sum_{n=0}^{F-1} I_{i+m, j+n} \cdot K_{m,n}$입니다. 수직 엣지 필터 $\mathbf{K} = \begin{bmatrix} -1 & 0 & 1 \\ -1 & 0 & 1 \\ -1 & 0 & 1 \end{bmatrix}$을 예로 보면, 왼쪽이 어둡고(값 10) 오른쪽이 밝은(값 200) 3×3 영역에 적용하면 $(-1 \times 10) \times 3 + (0 \times 10) \times 3 + (1 \times 200) \times 3 = 570$이라는 큰 양수가 나와 수직 가장자리의 존재를 알려줍니다. 반대로 모든 픽셀이 100인 균일한 영역에선 $-1+0+1 = 0$이 세 번 반복되어 0이 됩니다. 이 과정을 이미지 전체에 반복하면 '필터가 감지한 패턴의 지도'인 특성 맵(Feature Map)이 만들어집니다. **왜 중요한가:** 이 수치 계산을 정확히 이해해야 '필터 학습'이 무엇을 최적화하는지, '채널 수'가 왜 '학습된 패턴의 종류'와 같은 의미인지를 직관적으로 파악할 수 있습니다.
+    sources: ["lecun1998", "d2l-conv"]
+    key_insight: "합성곱 = 요소별 곱의 합 × 슬라이딩. 필터 값은 '어떤 패턴에 반응하는지'를 결정한다."
+
+  - id: "w3-cnn-why-1"
+    question: "전통 이미지 처리는 필터를 수학 공식으로 설계했는데, CNN은 왜 필터 값을 학습시키나요?"
+    type: why
+    difficulty: intermediate
+    topics: ["w3-cnn", "w2-backprop"]
+    section_refs:
+      - slug: "cnn"
+        week: 3
+        heading: "합성곱convolution-필터로-패턴을-찾는다"
+        label: "해결: 필터의 값을 학습하게 하자"
+    answer: |
+      간단한 필터(수직 엣지, 블러)는 사람이 설계할 수 있지만, 복잡한 개념 — 예를 들어 '고양이 귀의 윤곽', '자동차 바퀴의 곡률', '사람 얼굴의 대칭성' — 을 감지하는 필터 값 9개($3 \times 3$)를 사람이 직접 지정하는 건 사실상 불가능합니다. CNN은 필터 값을 고정하지 않고 2주차에서 배운 역전파로 학습시킵니다. 구체적으로 (1) 이미지를 입력하고 정답 레이블과 비교해 손실 $L$을 계산하고, (2) $\frac{\partial L}{\partial K_{m,n}}$을 연쇄 법칙으로 구해 필터의 각 값을 조금씩 업데이트합니다. 수만 장의 이미지로 이 과정을 반복하면 필터가 자동으로 가장자리·텍스처·눈·귀·얼굴 같은 패턴에 수렴합니다. 놀라운 점은 사람이 '이 필터는 귀를 찾아라'고 지시하지 않는데도 계층적으로 그런 역할을 스스로 학습한다는 것입니다. **왜 중요한가:** 이 '학습 가능한 필터' 아이디어가 바로 CNN을 Vision의 지배적 패러다임으로 만든 핵심 혁신이며, 현대 ResNet·ViT·Stable Diffusion까지 모두 이 원리의 확장입니다.
+    sources: ["lecun1998", "goodfellow2016"]
+    key_insight: "CNN은 '사람이 설계한 특성 추출기'를 '데이터로 학습된 특성 추출기'로 대체했다."
+
+  - id: "w3-cnn-mechanism-2"
+    question: "$3 \\times 3$ 필터 3층이 $7 \\times 7$ 필터 1층과 같은 수용 영역인데, 왜 전자가 더 유리한가요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w3-cnn"]
+    section_refs:
+      - slug: "cnn"
+        week: 3
+        heading: "cnn-전체-구조-특성의-계층적-학습"
+        label: "수용 영역(Receptive Field)"
+    answer: |
+      수용 영역은 같지만 세 가지 차이가 있습니다. 첫째, 파라미터 수가 다릅니다. $3 \times 3$ 3층은 $3 \times (3 \times 3) = 27$개이고 $7 \times 7$ 1층은 $49$개로, 작은 필터 쌓기가 45% 절감됩니다. 둘째, 비선형성 횟수가 다릅니다. 3층 사이에 ReLU가 3번 적용되어 합성함수 $f_3(f_2(f_1(\cdot)))$ 형태가 되는데, 이는 1번 적용하는 것보다 훨씬 복잡한 패턴을 표현할 수 있습니다. 1주차의 선형 회귀 → 2주차 MLP 확장과 같은 원리로, 비선형 변환을 여러 번 거칠수록 표현력이 기하급수적으로 커집니다. 셋째, 학습 효율도 좋습니다. 작은 필터는 기울기 신호가 상대적으로 안정적이고, 채널 수를 중간에서 조정하기 쉬워 아키텍처 설계 자유도가 높습니다. **왜 중요한가:** 이 원리가 VGGNet(2014) 이후 모든 현대 CNN이 3×3을 표준으로 쓰는 이유이며, 효율성과 표현력을 동시에 잡는 '깊게 쌓기' 패러다임의 이론적 근거입니다.
+    sources: ["simonyan2014", "cs231n", "d2l-conv"]
+    key_insight: "작은 필터를 깊게 쌓기 = 같은 시야를 '파라미터 절감 + 비선형성 강화'로 얻는다."
+
+  - id: "w3-cnn-tradeoff-1"
+    question: "풀링(Pooling)과 스트라이드=2 합성곱은 둘 다 크기를 줄이는데, 어떤 차이가 있고 언제 무엇을 쓰나요?"
+    type: tradeoff
+    difficulty: advanced
+    topics: ["w3-cnn"]
+    section_refs:
+      - slug: "cnn"
+        week: 3
+        heading: "풀링pooling-크기를-줄이면서-핵심만-남기기"
+        label: "풀링의 목적과 한계"
+      - slug: "cnn"
+        week: 3
+        heading: "스트라이드와-패딩-출력-크기-조절"
+        label: "스트라이드로 크기 조절"
+    answer: |
+      Max Pooling은 '파라미터가 없는 고정 연산'으로 $2 \times 2$ 영역의 최대값만 선택해 크기를 절반으로 줄이고 '가장 강한 반응만 보존'합니다. 반면 stride=2 합성곱은 학습 가능한 파라미터를 가진 연산이라 크기 축소와 새로운 패턴 추출을 동시에 수행하며 같은 FLOPs로 더 많은 정보를 얻습니다. 2014~2016년 연구(Springenberg의 "Striving for Simplicity", All-Convolutional Net)에서 Pooling을 stride=2 Conv로 대체해도 성능이 떨어지지 않거나 더 좋다는 결과가 나와, ResNet 이후 다운샘플링은 대부분 stride=2 Conv 방식입니다. 다만 Max Pooling의 '파라미터 없이 얻는 약한 위치 불변성'은 여전히 유용해서 분류 태스크의 마지막에 Global Average Pooling(GAP) 형태로 쓰입니다. 선택 기준은 (1) 효율성·표현력이 중요하면 stride=2 Conv, (2) 최종 분류 전 채널별 요약엔 GAP, (3) 명시적 '강한 반응만 취하는' 효과가 필요하면 Max Pooling입니다. **왜 중요한가:** 이 선택은 MobileNet·EfficientNet 같은 경량 모델 설계의 핵심 결정이며, 4주차 ResNet의 다운샘플링 블록 이해에도 직접 연결됩니다.
+    sources: ["cs231n", "d2l-conv"]
+    key_insight: "Pooling = 고정된 요약, stride=2 Conv = 학습되는 요약. 현대 CNN은 후자를 선호한다."
+
+  - id: "w3-cnn-counterfactual-1"
+    question: "만약 ReLU가 없었다면 CNN은 어떻게 됐을까요? Sigmoid로도 작동할 수 있나요?"
+    type: counterfactual
+    difficulty: advanced
+    topics: ["w3-cnn", "w2-activation"]
+    section_refs:
+      - slug: "cnn"
+        week: 3
+        heading: "활성화-함수-비선형성을-추가하다"
+        label: "ReLU의 역할"
+    answer: |
+      이론적으론 Sigmoid나 Tanh로도 CNN이 작동하지만, 실제로는 거의 학습되지 않습니다. 2주차에서 본 것처럼 Sigmoid의 미분 최댓값이 0.25인데, CNN은 보통 10~50층으로 깊으므로 역전파에서 기울기가 $0.25^{10} \approx 10^{-6}$ 수준으로 사라져 앞쪽 층이 업데이트되지 않습니다. 1998년 LeNet-5는 Sigmoid/Tanh 계열을 썼지만 2층짜리 얕은 구조였기 때문에 가까스로 작동했고, 이후 14년간 CNN이 정체된 핵심 원인이기도 합니다. 2012년 AlexNet이 $\text{ReLU}(x) = \max(0, x)$를 도입해 양수 영역 미분을 정확히 1로 고정함으로써 층을 아무리 깊게 쌓아도 기울기가 줄지 않게 됐고, 동시에 지수 계산이 없어 연산 속도도 6배 빨라졌습니다. 반사실적으로 ReLU 없이 다른 해법을 찾았다면 — 예를 들어 Residual Connection이 ReLU 이전에 제안되었다면 — CNN은 다른 경로로 발전했을 수 있지만, 역사적으로 ReLU는 '깊은 CNN'이 가능해진 결정적 전환점이었습니다. **왜 중요한가:** 이 시나리오가 2012년 AlexNet의 ReLU 도입이 왜 '컴퓨터 비전 역사의 전환점'으로 평가되는지 보여주며, 4주차 ResNet의 Residual Connection도 이 기울기 흐름 문제의 연장선에서 해석됩니다.
+    sources: ["krizhevsky2012", "goodfellow2016"]
+    key_insight: "ReLU는 '단순한 활성화 함수'가 아니라 '깊은 네트워크를 가능케 한 구조적 돌파구'였다."
+
+  # ─── Inductive Bias (inductive-bias) ───
+
+  - id: "w3-inductive-bias-why-1"
+    question: "Inductive Bias가 강한 것이 왜 꼭 좋은 것만은 아닌가요?"
+    type: why
+    difficulty: basic
+    topics: ["w3-inductive-bias"]
+    section_refs:
+      - slug: "inductive-bias"
+        week: 3
+        heading: "inductive-bias란-무엇인가"
+        label: "No Free Lunch와 가정의 역할"
+    answer: |
+      No Free Lunch Theorem에 따르면 '모든 문제에서 평균적으로 최고인 학습 알고리즘은 존재하지 않습니다'. 즉 어떤 모델이 이미지에서 뛰어나면 반드시 다른 어떤 문제에서는 약합니다. 강한 Inductive Bias는 '데이터와 가정이 일치할 때'만 이득입니다. CNN의 '가까운 픽셀끼리 관련 있다', '같은 패턴이 어디에든 나타난다'는 가정은 이미지에 완벽히 맞지만, 주가 예측 같은 시계열 데이터에 적용하면 오히려 방해가 됩니다 — 주가에선 가까운 시점보다 특정 과거 이벤트(예: 배당일)가 더 중요할 수 있기 때문입니다. 테이블 데이터(나이·성별·소득 같은 혼합 특성)에서 '옆 컬럼이 관련 있다'는 가정은 아무 의미가 없습니다. 그래서 '강한 가정 = 좋음'이 아니라 '데이터의 실제 성질과 일치하는 가정 = 좋음'이 올바른 명제입니다. **왜 중요한가:** 이 원리가 "CNN vs Transformer vs Tabular 모델"을 문제별로 다르게 선택해야 하는 이론적 근거이며, '만능 모델'을 찾기보다 '문제에 맞는 Inductive Bias를 골라내는 능력'이 현대 ML 엔지니어의 핵심 역량입니다.
+    sources: ["goodfellow2016", "cs231n"]
+    key_insight: "강한 가정은 '공짜 힌트'이자 '잘못된 방향 고정'이다. 데이터와의 일치 여부가 모든 걸 결정한다."
+
+  - id: "w3-inductive-bias-mechanism-1"
+    question: "평행 이동 등변성(Equivariance)과 불변성(Invariance)의 차이는 무엇인가요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w3-inductive-bias"]
+    section_refs:
+      - slug: "inductive-bias"
+        week: 3
+        heading: "cnn의-세-가지-inductive-bias"
+        label: "평행 이동 등변성/불변성"
+    answer: |
+      등변성(Equivariance)은 '입력의 변화가 출력에 동일한 방식으로 반영되는 성질'로, 합성곱 연산 자체가 가진 수학적 속성입니다. 수식으로 $f(\text{shift}(\mathbf{x})) = \text{shift}(f(\mathbf{x}))$입니다. 입력 이미지에서 고양이를 오른쪽으로 3픽셀 옮기면 특성 맵의 반응도 정확히 3픽셀 옮겨집니다 — 패턴이 사라지는 게 아니라 위치 정보가 따라 움직이는 거죠. 비유하자면 '돋보기로 종이를 보는데 종이를 밀면 돋보기 속 내용도 따라 움직이는 것'입니다. 불변성(Invariance)은 '입력이 변해도 출력이 변하지 않는 성질'로, 풀링 연산이 덧붙여야 달성됩니다. $2 \times 2$ Max Pooling은 영역 내 최대값만 취하므로 패턴이 1~2픽셀 이동해도 같은 풀링 영역 안이면 결과가 동일합니다. 비유는 '답안지에 고양이 있다/없다만 적는 것' — 어디에 있었는지는 답에 남지 않고 존재 여부만 남습니다. 수식으로는 합성곱(등변성) + 풀링(불변성) = 위치 독립적 인식입니다. **왜 중요한가:** 이 구분은 Object Detection처럼 '정확한 위치'가 필요한 태스크에선 불변성을 의도적으로 줄이고, Classification처럼 '존재 여부'만 중요한 태스크에선 불변성을 극대화하는 아키텍처 설계의 기준이 됩니다.
+    sources: ["d2l-conv", "goodfellow2016"]
+    key_insight: "등변성 = '따라 움직임', 불변성 = '무시함'. 둘은 다른 성질이고 각각 다른 연산이 만든다."
+
+  - id: "w3-inductive-bias-tradeoff-1"
+    question: "Vision Transformer(ViT)는 왜 처음엔 CNN보다 성능이 떨어지다가 데이터가 많아지면 역전되나요?"
+    type: tradeoff
+    difficulty: advanced
+    topics: ["w3-inductive-bias"]
+    section_refs:
+      - slug: "inductive-bias"
+        week: 3
+        heading: "mlp-vs-cnn-vs-transformer-inductive-bias-비교"
+        label: "가정의 강도와 데이터 양"
+    answer: |
+      핵심은 Inductive Bias의 강도와 데이터 양의 트레이드오프입니다. CNN은 구조 자체에 '지역성(가까운 것끼리 관련)', '가중치 공유(같은 패턴 어디서든 동일)', '이동 불변성' 같은 강한 가정이 박혀 있어서, 적은 데이터로도 이 가정에 부합하는 해를 빠르게 찾습니다. 반면 ViT는 이런 가정이 거의 없어서 '어떤 패치가 어떤 패치와 관련 있는지'를 Attention으로 데이터에서 처음부터 학습해야 합니다. 데이터가 적을 땐 CNN의 가정이 '공짜 힌트'가 되어 유리하고, 실제로 ImageNet 수준(130만 장)에서 ViT는 ResNet-50보다 한참 뒤처집니다. 하지만 JFT-300M(3억 장)처럼 데이터가 많아지면 ViT는 Attention의 유연성으로 CNN이 포착하지 못하는 먼 거리 관계(예: 이미지 좌우 끝 픽셀 간 관계)까지 학습할 수 있게 되고, 결국 CNN을 추월합니다. 실무 가이드는 명확합니다 — 수만~수십만 장 규모는 CNN/ConvNeXt, 수백만 장 이상이고 GPU 자원이 넉넉하면 Transformer 계열을 고려합니다. **왜 중요한가:** 이 원칙이 2024-2026년 Vision 모델 선택의 핵심 기준이며, ConvNeXt나 Hybrid ViT처럼 두 장점을 섞는 최신 연구들이 나오는 배경이기도 합니다.
+    sources: ["dosovitskiy2020", "cs231n"]
+    key_insight: "가정 강도 × 데이터 양 = 일정. 강한 가정은 적은 데이터에서, 약한 가정은 많은 데이터에서 빛난다."
+
+  - id: "w3-inductive-bias-connection-1"
+    question: "CNN의 이동 불변성이 Object Detection이나 Segmentation에서는 왜 오히려 단점이 되나요?"
+    type: connection
+    difficulty: advanced
+    topics: ["w3-inductive-bias", "w4-object-detection"]
+    section_refs:
+      - slug: "inductive-bias"
+        week: 3
+        heading: "cnn의-세-가지-inductive-bias"
+        label: "이동 불변성의 양면성"
+    answer: |
+      분류(Classification) 태스크는 '고양이가 있다/없다'만 맞추면 되니까 위치 정보를 버리는 불변성이 유리합니다. 하지만 Object Detection은 바운딩 박스의 정확한 $(x, y, w, h)$ 좌표를 맞혀야 하고, Segmentation은 픽셀 단위 분류라 각 픽셀의 위치가 본질적으로 중요합니다. 풀링과 깊은 층의 강한 불변성은 이런 태스크에서 위치 해상도를 떨어뜨립니다. 그래서 Detection·Segmentation 모델은 아키텍처가 근본적으로 다릅니다. Faster R-CNN·YOLO 같은 검출 모델은 마지막에 Global Pooling을 쓰지 않고 Feature Map의 공간 구조를 유지하며, 각 위치에서 객체 존재·좌표 회귀를 직접 예측합니다. U-Net 같은 분할 모델은 Encoder-Decoder 구조로, Pooling으로 축소한 특성 맵을 Upsampling으로 다시 원본 해상도로 복원하면서 Skip Connection으로 초기 층의 정확한 위치 정보를 넘겨줍니다. 즉 CNN의 이동 불변성은 '태스크에 맞게 조절해야 하는 하이퍼파라미터'이지 '항상 좋은 것'이 아닙니다. **왜 중요한가:** 4주차 Object Detection과 Segmentation에서 이 디자인 선택을 구체적으로 다루며, '같은 CNN 백본이라도 태스크에 따라 앞뒤가 완전히 달라진다'는 실무 원칙으로 이어집니다.
+    sources: ["cs231n"]
+    key_insight: "불변성은 '분류엔 장점, 검출엔 단점'이다. 태스크가 바뀌면 같은 CNN이라도 구조가 바뀐다."
+
+  # ─── CNN 아키텍처 흐름 (cnn-architectures) ───
+
+  - id: "w3-cnn-architectures-connection-1"
+    question: "AlexNet의 세 가지 혁신(ReLU·Dropout·GPU)은 각각 2주차의 어떤 개념과 연결되나요?"
+    type: connection
+    difficulty: basic
+    topics: ["w3-cnn-architectures", "w2-activation", "w2-overfitting"]
+    section_refs:
+      - slug: "cnn-architectures"
+        week: 3
+        heading: "alexnet-2012-딥러닝-빅뱅"
+        label: "AlexNet의 세 혁신"
+    answer: |
+      셋 다 2주차 개념의 직접 적용입니다. 첫째, ReLU는 2주차 '활성화·손실 함수' 토픽에서 배운 기울기 소실 문제의 해법으로, Sigmoid의 미분 최댓값 $0.25$가 층마다 곱해지는 문제를 $\max(0, x)$의 양수 영역 미분 1로 해결합니다. 이 덕분에 AlexNet은 8층까지 안정적으로 학습됐습니다. 둘째, Dropout은 2주차 '과적합·Dropout·BN' 토픽의 핵심 기법으로, 학습 시 뉴런을 확률 0.5로 랜덤 비활성화해 $2^n$개 서브네트워크 앙상블 효과를 냅니다. 1,400만 장 ImageNet이 여전히 1.5억 AlexNet 파라미터에겐 부족해서 과적합 방지가 필수였습니다. 셋째, GPU 병렬 학습은 2주차에서 직접 다루진 않았지만, 미니배치 SGD의 계산 패턴이 GPU의 SIMT 구조와 자연스럽게 일치한다는 점을 활용합니다 — 미니배치 128장을 동시에 처리하는 행렬 곱이 GPU에선 한 번의 커널 호출이죠. 이 세 가지의 조합이 '깊은 CNN + 대규모 데이터'를 처음으로 가능하게 만들었습니다. **왜 중요한가:** 2주차 개념들이 추상적 이론이 아니라 구체적 역사 전환점의 재료였음을 보여주며, 오늘날 모든 딥러닝 학습의 표준 레시피(ReLU + Dropout/BN + GPU)가 2012년 AlexNet에서 확립됐다는 맥락을 이해하게 됩니다.
+    sources: ["krizhevsky2012", "dropout2014"]
+    key_insight: "AlexNet은 '새로운 발명'이 아니라 '기존 요소의 최초 조합'이었다. 혁신은 조합에서 나온다."
+
+  - id: "w3-cnn-architectures-tradeoff-1"
+    question: "VGGNet(깊이 16~19층)과 GoogLeNet(22층, Inception)은 같은 해(2014)에 나왔는데, 설계 철학이 어떻게 다르고 어떤 트레이드오프가 있나요?"
+    type: tradeoff
+    difficulty: intermediate
+    topics: ["w3-cnn-architectures"]
+    section_refs:
+      - slug: "cnn-architectures"
+        week: 3
+        heading: "vggnet-2014-3x3이면-충분하다"
+        label: "VGGNet: 깊이가 답이다"
+      - slug: "cnn-architectures"
+        week: 3
+        heading: "googlenet--inception-2014-똑똑하게-쌓자"
+        label: "GoogLeNet: Inception 모듈"
+    answer: |
+      VGGNet은 '단순함과 깊이'를 극단으로 밀어붙인 설계입니다. $3 \times 3$ 필터만 사용하고 층을 16~19개로 깊게 쌓아 '작은 필터를 많이 쌓기'의 장점(파라미터 45% 절감, 비선형성 3배)을 최대화했습니다. Top-5 7.3%를 달성했지만 총 파라미터가 1억 3,800만 개이고 대부분이 마지막 FC 층에 몰려있어 메모리를 많이 먹고 학습이 느렸습니다. 장점은 구조가 단순해 이해·구현·전이학습에 유리하다는 점 — 실제로 2026년에도 스타일 트랜스퍼나 Perceptual Loss 같은 태스크에서 VGG를 백본으로 쓰는 경우가 많습니다. GoogLeNet은 정반대로 '구조적 효율성'을 극대화했습니다. Inception 모듈에서 $1 \times 1, 3 \times 3, 5 \times 5$ 필터와 Max Pool을 병렬로 적용해 여러 스케일을 동시에 보게 하고, $1 \times 1$ 합성곱으로 채널을 줄이는 보틀넥 구조로 계산량을 대폭 감소시켰습니다. 22층인데 파라미터가 500만 개로 VGG의 1/27, Top-5 6.7%를 달성했습니다. 단점은 구조가 복잡해 수정·이해가 어렵고, Inception 모듈의 하이퍼파라미터(각 가지의 채널 수)를 튜닝하기 어려워 후속 변형 연구가 많이 필요했습니다. **왜 중요한가:** 이 두 철학의 대립이 현대 CNN 연구의 핵심 축이 되었고, 'ResNet의 단순한 block 반복(VGG 계열) vs EfficientNet의 NAS 기반 최적화(Inception 계열)' 같은 후속 논쟁으로 이어집니다.
+    sources: ["simonyan2014", "szegedy2015", "russakovsky2015"]
+    key_insight: "VGG는 '구조적 단순성 × 깊이', GoogLeNet은 '구조적 영리함 × 효율'. 둘 다 유효한 설계 철학이다."
+
+  - id: "w3-cnn-architectures-mechanism-1"
+    question: "GoogLeNet의 $1 \\times 1$ 합성곱은 왜 공간 정보를 잃지 않으면서 채널만 줄일 수 있나요?"
+    type: mechanism
+    difficulty: advanced
+    topics: ["w3-cnn-architectures"]
+    section_refs:
+      - slug: "cnn-architectures"
+        week: 3
+        heading: "googlenet--inception-2014-똑똑하게-쌓자"
+        label: "1x1 합성곱의 역할"
+    answer: |
+      $1 \times 1$ 합성곱은 이름은 합성곱이지만 본질적으로 '각 공간 위치에서 독립적으로 수행되는 채널 방향 선형 변환'입니다. 입력이 $(H, W, C_{in})$이고 $1 \times 1$ 필터가 $C_{out}$개면, 각 공간 위치 $(i, j)$마다 $C_{in}$차원 벡터를 $C_{out}$차원으로 매핑하는 행렬 곱 $\mathbf{y}_{i,j} = \mathbf{W} \mathbf{x}_{i,j}$를 수행합니다. 공간적으로 이웃한 위치끼리는 전혀 섞이지 않아서 공간 구조가 그대로 보존되고, 채널 차원만 재조합·압축됩니다. 효용은 세 가지입니다. 첫째, 계산량이 $H \cdot W \cdot C_{in} \cdot C_{out}$로 일반 $F \times F$ 합성곱보다 $F^2$배 적습니다. 둘째, 이어지는 $3 \times 3$이나 $5 \times 5$의 입력 채널을 줄여 전체 FLOPs를 대폭 낮춥니다 — 예를 들어 입력 256채널을 $1 \times 1$로 64채널까지 줄인 뒤 $3 \times 3$을 적용하면 계산량이 약 $1/4$로 감소합니다. 셋째, ReLU 같은 비선형성을 $1 \times 1$ 뒤에 넣으면 채널 방향의 표현력도 커집니다. Network-in-Network(2013)에서 처음 제안되어 GoogLeNet Inception, ResNet Bottleneck, MobileNet의 Pointwise Convolution까지 — 현대 효율적 CNN의 거의 모든 핵심 트릭이 $1 \times 1$에서 나옵니다. **왜 중요한가:** 이 개념을 이해해야 ResNet-50의 $1 \times 1 \to 3 \times 3 \to 1 \times 1$ Bottleneck 구조와 EfficientNet·MobileNet의 Depthwise Separable Conv 같은 현대 경량 모델 디자인이 왜 효율적인지 수학적으로 설명할 수 있습니다.
+    sources: ["szegedy2015", "cs231n"]
+    key_insight: "$1 \\times 1$ 합성곱 = '공간 위치별 독립 FC 층'. 공간 구조를 건드리지 않고 채널만 재조합한다."
+
+  - id: "w3-cnn-architectures-counterfactual-1"
+    question: "VGGNet이 '깊이의 중요성'을 실험적으로 증명했는데, 그럼 왜 층을 무한히 깊게 쌓지 못했나요?"
+    type: counterfactual
+    difficulty: advanced
+    topics: ["w3-cnn-architectures", "w4-resnet"]
+    section_refs:
+      - slug: "cnn-architectures"
+        week: 3
+        heading: "vggnet-2014-3x3이면-충분하다"
+        label: "VGGNet의 한계"
+      - slug: "cnn-architectures"
+        week: 3
+        heading: "정리-다음-단계로"
+        label: "남은 문제: Degradation"
+    answer: |
+      원칙적으로 깊이가 성능과 양의 상관이 있지만, 실제로는 두 가지 벽이 있었습니다. 첫째, 기울기 소실·폭발이 깊이에 비례해 심해지는 문제입니다. VGG-19는 이미 학습이 불안정해서 먼저 얕은 VGG-11을 학습한 뒤 그 가중치로 초기화하는 pre-training 트릭이 필요했고, 그 이상으로 쌓으면 아예 수렴하지 않았습니다. 둘째, 더 미묘한 문제는 Degradation Problem입니다. 역전파가 잘 작동하는 경우에도 층을 50, 100개로 쌓으면 훈련 에러 자체가 20층 모델보다 높아지는 현상이 2014~2015년 실험적으로 관찰됐습니다. 이는 과적합이 아니라 — 훈련 에러도 높으니까 — '최적화가 실패한다'는 뜻입니다. 이론적으로는 깊은 네트워크가 얕은 네트워크의 동치(항등 함수를 학습하는 상위 층)를 포함하므로 최소한 같은 성능은 내야 하는데, 실제로는 그 항등 함수조차 학습하지 못했습니다. 이 두 번째 문제를 2015년 ResNet이 'Residual Connection'으로 해결합니다 — 입력을 출력에 직접 더해 $y = x + F(x)$ 형태로 만들면 네트워크가 $F(x) = 0$만 학습해도 항등 함수가 되니까, 152층까지 안정적으로 깊어집니다. **왜 중요한가:** 이 역사적 벽이 4주차의 출발점이며, Residual Connection이 단순한 트릭이 아니라 '깊이의 벽을 뚫은 개념적 돌파구'였음을 이해하는 배경이 됩니다.
+    sources: ["simonyan2014", "resnet2015"]
+    key_insight: "깊이의 한계는 '기울기 소실'만이 아니라 '최적화 실패'였다. 해법은 구조적 변화(Residual Connection)였다."

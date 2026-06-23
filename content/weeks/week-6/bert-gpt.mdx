@@ -1,0 +1,465 @@
+## 이 토픽을 공부하는 이유
+
+[이전 토픽](/week/6/transformer)에서 <Term id="transformer">Transformer</Term>(Self-Attention 기반의 시퀀스 모델로, RNN 없이 병렬 처리가 가능한 NLP의 표준 아키텍처)의 인코더-디코더 구조를 배웠다.
+원래 Transformer는 기계 번역을 위해 설계됐기 때문에, 입력 문장을 읽는 **인코더**(Encoder)와 번역 결과를 만드는 **디코더**(Decoder)가 한 쌍으로 묶여 있었다.
+<Cite id="attention2017" />
+
+그런데 2018년에 두 연구팀이 거의 동시에 비슷한 발견을 한다 — **인코더만 따로 떼어내거나, 디코더만 따로 떼어내도 강력한 모델이 만들어진다.**
+한쪽은 Google에서 나온 <Term id="bert">BERT</Term>(양방향 인코더로 문장을 깊게 이해하는 모델)이고, 다른 쪽은 OpenAI에서 나온 <Term id="gpt">GPT</Term>(다음 단어를 예측하며 텍스트를 생성하는 모델)다.
+이 둘은 같은 Transformer라는 뿌리에서 갈라져 나왔지만, 학습 방식과 사용처가 정반대다 — 한쪽은 "이해"에, 다른 쪽은 "생성"에 특화되었다.
+
+[4주차 Transfer Learning](/week/4/transfer-learning)에서 ImageNet 사전학습 → 새 작업 미세조정 패러다임을 배웠다.
+BERT와 GPT는 그 아이디어를 NLP에 가져온 것이다 — 다만 라벨이 거의 없는 인터넷 텍스트를 사전학습 데이터로 쓸 수 있다는 점이 결정적 차이다.
+이 토픽을 공부하면, 왜 ChatGPT는 GPT 계열인지, 왜 검색·분류에는 여전히 BERT가 살아남는지, 그리고 2024–2026년 현재 LLM 생태계가 왜 디코더-only로 수렴하고 있는지가 한 번에 보인다.
+<Cite id="devlin2019" />
+
+---
+
+## Pre-training의 등장 — Word2Vec에서 BERT까지
+
+### 문제: "단어 임베딩을 학습한 다음, 그 위에 새 모델을 또 학습해야 하는가?"
+
+[5주차에서 배운 Word2Vec](/week/5/text-embedding)은 혁명적이었다.
+"왕 - 남자 + 여자 = 여왕" 같은 의미적 연산이 가능한 <Term id="word-embedding">단어 임베딩</Term>(단어를 의미가 비슷한 것끼리 가까운 벡터로 표현하는 방법)을 만들어냈으니까.
+<Cite id="mikolov2013word2vec" />
+
+하지만 Word2Vec에는 두 가지 큰 한계가 있었다.
+
+1. **정적 임베딩(static embedding) 문제** — "배"가 과일의 배든 항해하는 배든 똑같은 벡터로 표현된다. 문맥을 모른다.
+2. **얕은 학습** — 임베딩 자체에는 단어 사이의 짧은 관계만 들어 있다. 이 위에 RNN/LSTM 같은 모델을 또 새로 학습해야 한다.
+
+각 NLP 작업(감정 분석, 개체명 인식, 질의응답…)마다 거의 처음부터 모델을 짜야 했다.
+"한 번 잘 학습한 모델을 모든 작업에 빌려 쓰는" Vision의 ImageNet 패러다임이 NLP에는 없었다.
+
+### 시도: ELMo — "두 방향의 LSTM을 따로 학습해서 합쳐보자"
+
+2018년 Peters et al.이 제안한 ELMo (Embeddings from Language Models)는 첫 번째 큰 도약이었다.
+순방향 <Term id="lstm">LSTM</Term>(기억 게이트로 장기 의존성을 학습하는 RNN의 변형)으로 "왼쪽 단어들 → 오른쪽 단어"를 예측하는 언어모델을 학습하고, 역방향 LSTM으로 "오른쪽 단어들 → 왼쪽 단어"를 예측하는 언어모델을 학습한 뒤, 두 결과를 이어 붙여서 <Term id="contextual-embedding">문맥 임베딩</Term>(같은 단어라도 문장 내 문맥에 따라 다른 벡터를 출력하는 동적 임베딩)으로 사용했다.
+<Cite id="peters2018elmo" />
+
+ELMo의 임베딩을 기존 모델에 넣어주기만 해도 6개 NLP 벤치마크의 SOTA(state-of-the-art, 당시 최고 성능)가 갱신되었다.
+"같은 단어, 다른 문맥"을 다루는 첫 실용적 해법이 등장한 셈이다.
+
+### 한계: "두 단방향을 이어 붙인 것은 진짜 양방향이 아니다"
+
+ELMo의 본질적 한계는 두 LSTM이 **별도로** 학습된다는 점이다.
+순방향 LSTM은 학습할 때 "오른쪽 단어"를 절대 보지 못한다.
+역방향 LSTM은 학습할 때 "왼쪽 단어"를 절대 보지 못한다.
+두 표현을 사후에 이어 붙이는 것은 "두 단방향의 합"이지 "진짜 양방향"이 아니다.
+
+또한 LSTM은 RNN의 한계 — 순차 처리, 긴 문맥에서 정보 흐림 — 를 그대로 갖고 있어서 모델을 키우기 어려웠다.
+
+### 해결: GPT(2018) → BERT(2018) — "Transformer를 사전학습하자"
+
+거의 같은 시기, 두 팀이 다른 답을 내놓는다.
+
+- **GPT-1** (Radford et al., OpenAI 2018, 6월) — Transformer **디코더**를 BookCorpus(약 7,000권의 책)로 사전학습한 뒤, 12개 NLP 작업에 미세조정했다. 9/12 작업에서 SOTA를 갱신했다.
+- **BERT** (Devlin et al., Google 2018, 10월) — Transformer **인코더**를 BookCorpus + Wikipedia로 사전학습했다. 11개 작업에서 SOTA를 갱신했다 (GPT-1을 크게 앞섰다).
+
+두 모델의 핵심 차이는 **학습 신호를 어디서 얻느냐**이다.
+GPT는 "다음 단어 예측"이라는 자연스러운 자기지도 신호를 썼고, BERT는 "빈칸 채우기"라는 새로운 신호를 도입했다.
+이 단순한 차이가 모델의 성격 전체를 바꿔놓는다.
+
+![BERT vs GPT 계보 타임라인 — Word2Vec(2013) → ELMo(2018) → GPT-1(2018.6) → BERT(2018.10) → GPT-2(2019) → T5(2019) → GPT-3(2020) → InstructGPT(2022) → ChatGPT(2022) → GPT-4(2023) → ModernBERT(2024)](/diagrams/week-6/bert-gpt-1.png)
+
+위 타임라인은 두 갈래가 어떻게 갈라지고 다시 만나는지 보여준다.
+<Cite id="howard2018ulmfit" />
+
+---
+
+## BERT — 양방향 인코더로 문맥을 이해하다
+
+### 문제: "양방향 문맥을 한꺼번에 학습할 수 있는가?"
+
+언어모델의 표준 학습법은 "다음 단어 예측"이다.
+"나는 밥을 ___" 다음에 올 단어가 무엇인지 맞추라.
+이 방식은 자연스럽지만 결정적 약점이 있다 — 모델은 **왼쪽 문맥만** 본다.
+
+문장을 읽고 이해하는 사람의 사고는 이렇지 않다.
+"그 사람은 ___을 좋아한다고 들었다"에서 빈칸을 채우려면 왼쪽뿐 아니라 "들었다"라는 오른쪽 정보도 필요하다.
+ELMo는 두 단방향을 이어 붙여 흉내 냈지만, 단일 모델 안에서 좌·우를 동시에 보면서 학습할 수는 없을까?
+
+문제는 단순한 양방향 LM은 "정답이 입력에 들어 있는" 자명한 문제가 된다는 점이다.
+"나는 ___을 먹었다"에서 ___을 예측하라고 했는데 모델이 "___" 자리의 단어를 입력으로 그대로 받으면, 정답을 그대로 복사하면 된다.
+
+### 시도: Cloze test — "빈칸 채우기 시험 문제처럼 만들자"
+
+BERT의 핵심 아이디어는 1953년 Taylor가 제안한 **Cloze test**(빈칸 채우기 문제)에서 영감을 얻었다.
+입력 문장의 일부 단어를 가리고, 모델이 그 자리에 들어갈 단어를 양방향 문맥으로부터 추론하도록 한다.
+이것이 <Term id="mlm">Masked Language Modeling (MLM)</Term>이다.
+
+구체적으로 BERT는 입력 토큰의 **15%를 무작위로 선택**하고, 다음과 같이 처리한다.
+
+| 비율 | 처리 | 이유 |
+|------|------|------|
+| 80% | `[MASK]`로 치환 | 진짜 마스킹 |
+| 10% | 무작위 다른 단어로 치환 | 모델이 "원본 그대로" 답을 외우지 못하게 |
+| 10% | 그대로 유지 | 모든 토큰이 의심받게 — 항상 표현을 갱신 |
+
+세 비율로 나눈 이유는 **사전학습-미세조정 분포 차이** 때문이다.
+사전학습 시에는 [MASK]가 자주 등장하지만, 미세조정 시에는 절대 등장하지 않는다.
+모델이 "[MASK] 자리에 답이 있다"고 학습하면 미세조정 시 혼란을 겪는다.
+10% 무작위 치환과 10% 유지를 섞어, 모델이 어느 토큰이든 항상 의심하고 표현을 만들도록 강제한다.
+<Cite id="devlin2019" />
+
+### 해결: MLM + NSP — "빈칸 채우기 + 문장 이어짐 판별"
+
+BERT는 두 가지 사전학습 목표를 함께 학습한다.
+
+**1) Masked Language Modeling (MLM) 손실:**
+
+$$
+\mathcal{L}_{\text{MLM}} = -\mathbb{E}_{x \sim D}\left[\sum_{i \in M} \log P_\theta(x_i \mid \tilde{x})\right]
+$$
+
+여기서 $D$는 학습 코퍼스, $M$은 마스킹된 위치 집합, $\tilde{x}$는 마스킹된 입력, $\theta$는 모델 파라미터다.
+직관적으로 "마스킹된 자리의 원본 단어가 나올 확률을 최대화하라"는 뜻이다.
+이 목표 덕분에 BERT는 **양방향 문맥**을 자연스럽게 학습한다 — 마스킹된 위치를 예측하려면 왼쪽도 오른쪽도 다 봐야 하니까.
+
+**2) Next Sentence Prediction (NSP):**
+
+문장 두 개 A, B를 입력으로 주고, B가 실제로 A 바로 다음 문장인지(50%) 아니면 무관한 문장인지(50%) 판별한다.
+이는 질의응답이나 자연어 추론처럼 두 문장 관계를 보는 작업을 위해 추가됐다.
+
+![BERT의 MLM 학습 — 입력 "나는 학교에 [MASK]을 갔다" → 인코더(양방향 attention) → [MASK] 위치에서 "수업"을 가장 높은 확률로 예측. 양옆 모든 단어를 동시에 참조하는 것을 화살표로 강조](/diagrams/week-6/bert-gpt-2.png)
+
+위 그림은 MLM의 핵심 — 모든 위치가 모든 위치를 본다 — 를 보여준다.
+<Term id="self-attention">Self-Attention</Term>(같은 시퀀스 내의 모든 위치 간의 관계를 계산하는 어텐션 메커니즘)의 마스크 행렬은 BERT에서 그냥 모두 1인 행렬이다 — 어떤 위치 제한도 없다.
+
+**입력 형식:** BERT는 항상 `[CLS] 문장A [SEP] 문장B [SEP]` 형식으로 입력을 받는다.
+- `[CLS]` — 분류 헤드를 붙일 자리. 모델 전체의 요약 표현.
+- `[SEP]` — 문장 경계 표시.
+- `[MASK]` — 사전학습 시 가려진 자리.
+
+미세조정 시에는 `[CLS]` 위치의 출력 벡터에 작은 분류 헤드(보통 단일 선형층 + softmax)를 붙여 다운스트림 작업을 푼다.
+<Term id="tokenization">토큰화</Term>(텍스트를 의미 단위로 자르는 작업)는 WordPiece(30k 단어 사전)를 쓴다.
+
+**모델 크기:**
+- **BERT-Base** — 12층, 768 hidden, 12 attention head, 110M 파라미터.
+- **BERT-Large** — 24층, 1024 hidden, 16 head, 340M 파라미터.
+
+학습 데이터는 BookCorpus(8억 단어) + 영어 Wikipedia(25억 단어)였다.
+
+### 한계: NSP는 별로 도움이 안 된다, [MASK] 분포 차이도 남아 있다
+
+BERT가 등장한 직후, 후속 연구들이 두 가지 문제를 발견했다.
+
+**1) NSP는 거의 효과가 없다.**
+**RoBERTa** (Liu et al. 2019)는 BERT의 학습을 다시 분석하여 "BERT was significantly undertrained"라는 결론을 내렸다.
+NSP를 제거하고, **동적 마스킹**(매 epoch마다 다른 토큰을 마스킹), 더 큰 batch, 더 긴 학습, 10배 큰 데이터(160GB)를 적용하니 모든 벤치마크에서 BERT를 큰 폭으로 앞섰다.
+NSP는 "쉬운 작업"이라 모델이 거의 무시했던 것이다.
+<Cite id="liu2019roberta" />
+
+**2) 15% 마스킹은 임의적인 균형점일 뿐이다.**
+원래 BERT 논문은 "15%가 균형점 — 너무 적으면 학습 신호 부족, 너무 많으면 문맥 파괴"라고 정당화했지만, Wettig et al. 2022는 큰 모델은 **40% 마스킹이 더 좋다**는 것을 실험으로 보였다.
+80% 마스킹에서도 95%의 fine-tune 성능이 유지되었다.
+"15%는 BERT가 작아서였을 뿐"이라는 결론이다.
+
+**3) 사전학습-미세조정 분포 차이.**
+80/10/10 처리로 완화했지만, 여전히 사전학습에는 [MASK]가 등장하고 미세조정에는 등장하지 않는다.
+
+### 트렌드: RoBERTa → DeBERTa → ModernBERT (2019–2024)
+
+| 모델 | 연도 | 핵심 개선 |
+|------|------|-----------|
+| RoBERTa | 2019 | NSP 제거, 동적 마스킹, 더 많은 데이터 |
+| ALBERT | 2019 | 파라미터 공유로 모델 압축, SOP(Sentence Order Prediction) |
+| DeBERTa | 2021 | Disentangled attention(content × position 분리), enhanced mask decoder. SuperGLUE에서 인간 성능 89.9 vs 89.8로 처음 초과 |
+| ModernBERT | 2024-12 | 8192 토큰 컨텍스트, alternating local/global attention, RoPE, FlashAttention, GeGLU. 2조 토큰으로 학습 |
+
+특히 ModernBERT(Answer.AI + LightOn, 2024년 12월)는 BERT 발표 6년 만에 등장한 본격적 후계자다.
+GPT 계열의 발전(RoPE, FlashAttention 등)을 인코더 모델에 가져와, 검색·분류·코드 검색 등 거의 모든 인코더 작업에서 BERT/RoBERTa를 Pareto improvement로 압도한다.
+<Cite id="warner2024modernbert" />
+
+---
+
+## GPT — 자기회귀 디코더로 텍스트를 생성하다
+
+### 문제: "분류뿐 아니라 생성도 사전학습으로 풀 수 있을까?"
+
+BERT가 등장하기 4개월 전인 2018년 6월, OpenAI는 **GPT-1**(Generative Pre-trained Transformer)을 발표했다.
+당시 NLP의 화두는 "여러 작업에 두루 쓸 수 있는 표현(representation)을 어떻게 학습할까"였다.
+ELMo는 LSTM 기반 임베딩을 제공했지만, 작업별로 별도 모델 구조가 여전히 필요했다.
+
+Radford et al.의 질문은 단순했다 — **"Transformer를 그냥 다음 단어 예측으로 사전학습하고, 작업마다 미세조정만 하면 안 될까?"**
+<Cite id="radford2018gpt" />
+
+### 시도: GPT-1 — 디코더 + Causal LM + task-specific fine-tune
+
+GPT-1은 Transformer의 디코더 부분만 12층 쌓아서, BookCorpus(약 7,000권의 책)로 사전학습했다.
+학습 목표는 가장 단순한 <Term id="causal-lm">Causal Language Modeling (CLM)</Term> — 다음 토큰의 확률을 최대화한다.
+
+$$
+\mathcal{L}_{\text{CLM}} = -\sum_{t=1}^{T} \log P_\theta(x_t \mid x_{<t})
+$$
+
+여기서 $x_{<t} = (x_1, x_2, \ldots, x_{t-1})$는 시점 $t$ 이전의 토큰들이다.
+"이전까지의 단어를 보고 다음 단어가 무엇일지 맞춰라"라는 자연스러운 자기지도 신호다.
+
+이 목표를 강제하기 위해 GPT는 attention에 **causal mask**(인과 마스크 — 미래 토큰을 못 보게 막는 하삼각 행렬)를 씌운다.
+
+$$
+M_{ij} = \begin{cases} 0 & \text{if } j \leq i \\ -\infty & \text{if } j > i \end{cases}
+$$
+
+attention score에 이 행렬을 더하면, softmax 후 미래 위치의 가중치는 0이 된다.
+즉 위치 $i$의 출력은 위치 $1, 2, \ldots, i$만 참조해서 만든다.
+
+![Attention 마스크 행렬 비교 — 왼쪽 BERT(전체 1행렬, 모두가 모두를 본다), 오른쪽 GPT(하삼각 행렬, 각 행은 자신과 이전만). 같은 6×6 행렬을 색으로 시각화](/diagrams/week-6/bert-gpt-3.png)
+
+이 그림이 BERT와 GPT의 모든 차이를 한 장으로 요약한다 — 마스크 행렬의 모양이 곧 모델의 성격이다.
+
+GPT-1은 117M 파라미터로, 12개 NLP 작업 중 9개에서 SOTA를 갱신했다.
+미세조정 시에는 작업별 입력 형식(예: "전제 [SEP] 가설")을 디코더에 넣고 마지막 토큰 위치의 출력에 분류 헤드를 붙였다.
+
+### 시도 (스케일업): GPT-2 — 1.5B로 키우니 zero-shot이 된다
+
+2019년 OpenAI는 같은 구조를 그대로 두고 모델만 1.5B 파라미터로 키운 **GPT-2**를 발표한다.
+학습 데이터는 BookCorpus → WebText(40GB, 8백만 웹페이지)로 확장했다.
+
+놀라운 발견: **미세조정 없이도 zero-shot으로 여러 작업을 풀 수 있다.**
+"Translate to French: hello world →"라고 입력하면 모델이 "bonjour le monde"를 생성한다.
+명시적인 번역 학습이 없어도, 인터넷 텍스트에는 이런 패턴이 충분히 들어 있어 "다음 단어 예측"이 자동으로 다양한 작업을 학습한 것이다.
+
+GPT-2의 결론은 인상적이었다 — **"Language Models are Unsupervised Multitask Learners"**.
+모델 크기를 키우면 zero-shot 성능이 log-linear로 증가했다.
+이것이 다음 토픽 [Scaling Law](/week/6/scaling-law)의 직접적 출발점이다.
+
+### 해결: GPT-3 — 175B + In-Context Learning
+
+2020년 Brown et al.은 GPT-3로 결정타를 날린다.
+모델 크기를 175B로 키우고(이전 어떤 dense 모델보다 10배 큼), 새로운 패러다임을 제시했다 — <Term id="in-context-learning">In-Context Learning (ICL)</Term>.
+<Cite id="brown2020gpt3" />
+
+ICL은 **모델 가중치를 전혀 업데이트하지 않고**, 프롬프트 안에 몇 개의 예시만 넣어 작업을 시키는 방식이다.
+
+```
+영어→프랑스어 번역:
+sea otter → loutre de mer
+peppermint → menthe poivrée
+plush giraffe → girafe peluche
+cheese →            ← 모델이 "fromage"를 생성
+```
+
+세 가지 설정이 있다.
+- **Zero-shot** — 예시 0개. 자연어 지시만.
+- **One-shot** — 예시 1개.
+- **Few-shot** — 예시 10–100개 (컨텍스트 윈도우 한계 안에서).
+
+GPT-3 175B는 미세조정한 작은 모델들과 견줄 만한 성능을 few-shot으로 달성했다.
+패러다임이 바뀐 것이다 — **"모델을 작업에 맞춰 학습"에서 "프롬프트로 작업을 설명"으로**.
+
+![GPT의 자기회귀 생성 단계별 — 입력 "나는 밥을" → 디코더 → "먹었다" 생성 → 입력에 "먹었다" 추가 → 다시 디코더 → "그리고" 생성 → ... 한 토큰씩 누적 생성되는 과정을 4단계로 시각화](/diagrams/week-6/bert-gpt-4.png)
+
+위 그림은 GPT의 생성 메커니즘을 보여준다 — 한 번에 한 토큰씩, 이전까지의 출력을 다음 입력으로 다시 넣는 **자기회귀(autoregressive) 생성**이다.
+
+### 한계: hallucination, 정렬(alignment) 부족
+
+거대해진 GPT-3에는 새로운 문제가 등장했다.
+
+1. **Hallucination(환각)** — 그럴듯하지만 사실이 아닌 답을 자신 있게 만들어낸다. "다음 단어 예측"은 사실 검증과 무관하다.
+2. **지시 따르기의 어려움** — 사용자가 "이 글을 한 문장으로 요약해줘"라고 해도, 인터넷 텍스트의 분포상 모델은 종종 "그래, 한 문장 요약은 이렇게 시작한다…" 같은 메타 답변을 생성한다.
+3. **유해 출력** — 인터넷에 있는 편향과 유해한 텍스트를 그대로 학습한다.
+
+GPT-3는 강력했지만, 그대로는 제품으로 쓰기 어려웠다.
+
+### 트렌드: InstructGPT → ChatGPT → GPT-4 → DPO (2022–2024)
+
+**1) InstructGPT (Ouyang et al. 2022)** — 정렬 문제를 풀기 위해 OpenAI는 3단계 학습 파이프라인을 도입했다.
+<Cite id="ouyang2022instructgpt" />
+
+1. **SFT (Supervised Fine-Tuning)** — 사람이 작성한 (지시, 응답) 쌍으로 미세조정.
+2. **Reward Model (RM) 학습** — 사람이 여러 모델 출력에 순위를 매긴 데이터로 보상 모델을 학습.
+3. **<Term id="rlhf">RLHF (Reinforcement Learning from Human Feedback)</Term>** — PPO 알고리즘으로 보상 모델 점수를 최대화하도록 LM을 강화학습.
+
+놀라운 결과: **1.3B InstructGPT가 175B GPT-3보다 사람 선호도에서 더 좋다** — 100배 작은 모델인데도.
+"크기를 더 키우는 것보다, 같은 모델을 더 잘 정렬하는 것이 효율적"이라는 교훈이다.
+
+**2) ChatGPT (2022-11)** — InstructGPT의 대화형 버전. 일주일 만에 사용자 1백만 명을 돌파하며 LLM이 일반 대중에게 도달한 사건이 됐다.
+
+**3) GPT-4 (2023-03)** — 멀티모달, 더 큰 컨텍스트, 더 강한 추론. 정확한 파라미터 수는 비공개.
+
+**4) <Term id="instruction-tuning">Instruction Tuning</Term> 표준화** — FLAN-T5, Alpaca, Vicuna 등이 "다양한 작업을 자연어 지시로 묶어 학습"하는 방식을 일반화했다.
+
+**5) DPO (Rafailov et al. 2023)** — RLHF의 PPO 단계는 복잡하고 불안정했다.
+DPO는 "Your Language Model is Secretly a Reward Model"이라는 통찰로, **별도 보상 모델 학습 없이** 선호 데이터에서 직접 LM을 최적화한다.
+PPO 없이도 RLHF와 동등하거나 더 좋은 결과를 내며 구현이 훨씬 단순해 2024년부터 사실상 표준이 됐다.
+<Cite id="rafailov2023dpo" />
+
+**6) Llama, Claude, Gemini, DeepSeek (2023–2026)** — 모두 디코더-only Transformer + RLHF/DPO 패턴을 따른다. 차이는 데이터 큐레이션, 정렬 방식, 컨텍스트 길이 정도다.
+
+---
+
+## 인코더 vs 디코더 — 같은 뿌리, 다른 길
+
+지금까지 BERT와 GPT의 두 갈래를 따라왔다.
+이제 둘을 한 자리에 놓고 비교해보자.
+
+### Attention 마스크의 차이
+
+가장 본질적인 차이는 **Self-Attention의 마스크 행렬**이다.
+
+| 모델 | 마스크 행렬 | 의미 |
+|------|------------|------|
+| BERT (인코더) | 모두 1 | 모든 위치가 모든 위치를 본다 |
+| GPT (디코더) | 하삼각 (위쪽 -∞) | 각 위치는 자신과 이전만 본다 |
+| Transformer 인코더-디코더 | 인코더는 BERT처럼, 디코더 self-attention은 GPT처럼, cross-attention은 디코더가 인코더 출력을 본다 |
+
+수식으로 보면, attention score $S = QK^\top / \sqrt{d_k}$에 마스크 $M$을 더한 뒤 softmax를 적용한다.
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V
+$$
+
+BERT는 $M=0$ (어떤 제한도 없음), GPT는 $M$이 상삼각 영역만 $-\infty$인 인과 마스크다.
+이 한 줄의 차이가 두 모델을 완전히 다른 방향으로 갈라놓는다.
+
+### 학습 목표와 응용 분야 비교
+
+| 항목 | BERT (Encoder-only) | GPT (Decoder-only) |
+|------|---------------------|---------------------|
+| 학습 목표 | MLM (15% 마스킹된 토큰 예측) + NSP | Causal LM (다음 토큰 예측) |
+| Attention | 양방향 (full) | 단방향 (causal) |
+| 입력 형식 | `[CLS] 문장 [SEP]` | 평문 (특수 토큰 거의 없음) |
+| <Term id="tokenization">토큰화</Term> | WordPiece (30k vocab) | BPE/Byte-level BPE |
+| 미세조정 패턴 | `[CLS]` 출력에 분류 헤드 | 작업별 prompt 또는 SFT |
+| 적합한 작업 | 분류, 개체명 인식, 질의응답(추출형), 임베딩, 검색 | 텍스트 생성, 대화, 요약, 번역, 코딩 |
+| 대표 후예 | RoBERTa, DeBERTa, ModernBERT | GPT-2/3/4, Llama, Claude, Gemini |
+| 대표 응용 | 검색 인덱싱, RAG retrieval, 분류 API | ChatGPT, Copilot, Claude |
+
+### 인코더-디코더는 어디로 갔는가? — T5와 BART
+
+원래 Vaswani et al.의 Transformer는 인코더-디코더 한 쌍이었다.
+이 형태를 그대로 사전학습한 두 가지 시도가 있다.
+
+- **BART** (Lewis et al. 2019) — 인코더에 손상된 텍스트를 넣고, 디코더가 원본을 복원하도록 학습하는 denoising autoencoder.
+- **T5** (Raffel et al. 2020) — "모든 NLP 작업을 text-to-text로" 통일했다. 입력과 출력 모두 텍스트다. 사전학습은 span corruption(연속된 토큰 구간을 가리고 디코더로 복원).
+<Cite id="raffel2020t5" />
+
+T5는 우아한 통합이었지만 GPT 계열의 단순함과 ICL의 매력에 밀렸다.
+번역, 요약 같은 명확한 sequence-to-sequence 작업에서는 여전히 강하다.
+
+![BERT vs GPT vs T5 구조 비교 — BERT(인코더 스택만, 양방향 attention), GPT(디코더 스택만, causal mask), T5(인코더 스택 + 디코더 스택, 디코더는 cross-attention으로 인코더 출력 참조). 세 아키텍처를 한 화면에 나란히 배치](/diagrams/week-6/bert-gpt-5.png)
+
+위 그림은 세 아키텍처의 데이터 흐름 차이를 보여준다.
+
+---
+
+## Pre-train → Fine-tune → Prompting의 진화
+
+NLP의 작업 적용 방식 자체가 BERT/GPT를 거치며 세 단계로 진화했다.
+
+### Stage 1: Task-specific Fine-tuning (BERT 시대, 2018–2020)
+
+BERT 시대의 표준 워크플로우는 명확했다.
+
+1. 거대한 코퍼스로 BERT를 사전학습 (이미 공개된 모델을 다운로드).
+2. 작업별 라벨 데이터(보통 수백~수천 건)를 준비.
+3. `[CLS]` 위치 출력에 작은 분류 헤드를 붙이고, 모든 가중치를 함께 미세조정.
+4. 작업마다 별도 모델을 저장.
+
+이 방식은 ImageNet 사전학습 → 새 작업 미세조정([4주차 Transfer Learning](/week/4/transfer-learning))과 정확히 같은 패러다임이다.
+"NLP의 ImageNet 모먼트"라고 불린 이유다.
+
+장점은 작업당 적은 라벨로도 강력한 성능이 나온다는 것이고, 단점은 **작업마다 별도 모델 가중치 사본이 필요**하다는 것이다.
+회사가 100가지 분류 작업을 다룬다면 100개의 BERT 사본을 운영해야 한다.
+
+### Stage 2: Zero/Few-shot Prompting (GPT-3 시대, 2020–2022)
+
+GPT-3는 이 패러다임을 뒤집었다.
+사전학습 모델 하나만으로, 프롬프트만 바꿔서 모든 작업을 푼다.
+
+```
+"이 영화 리뷰의 감정을 분류해줘:
+'정말 재밌었어요. 또 보고 싶다' → 긍정
+'시간 낭비였다' → 부정
+'배우들 연기가 어색했어요' →"
+```
+
+장점은 **모델 가중치 사본 0개** — 단일 LLM API에 다른 프롬프트만 보내면 된다.
+단점은 큰 모델이 필요하다는 점, 그리고 prompt engineering이 새로운 기술이 되었다는 점이다.
+
+### Stage 3: Instruction Tuning + RLHF/DPO (ChatGPT 시대, 2022–)
+
+In-context learning은 강력했지만, 사용자가 "자연어 지시"로 모델에게 명령할 때 성공률이 낮았다.
+"이 글을 요약해줘"라는 자연스러운 지시에 모델이 항상 잘 반응하지 않았다.
+
+**Instruction Tuning**은 다양한 (지시, 응답) 쌍으로 추가 SFT를 시켜 모델이 자연어 지시를 따르도록 한다.
+FLAN, T0, Alpaca 등이 이 길을 닦았다.
+
+**RLHF/DPO**는 한 단계 더 나아가 사람의 선호를 직접 학습한다.
+"이 두 응답 중 어느 쪽이 더 좋은가?"라는 비교 데이터로 모델을 정렬한다.
+
+![세 단계 진화 비교 — (1) BERT fine-tuning: 사전학습 BERT → 작업1 미세조정 + 작업2 미세조정 + ... (각각 별도 모델), (2) GPT-3 prompting: 단일 GPT-3 + 프롬프트만 바꿈, (3) ChatGPT: 사전학습 → SFT → RLHF/DPO → 정렬된 단일 모델](/diagrams/week-6/bert-gpt-6.png)
+
+위 그림은 세 단계 패러다임 진화를 한눈에 보여준다.
+
+### LoRA / PEFT — 미세조정의 부활
+
+GPT-3 시대에 fine-tuning은 한물 갔다고 여겨졌지만, [4주차에서 잠깐 언급한](/week/4/transfer-learning) <Term id="lora-peft">LoRA / PEFT</Term>(Parameter-Efficient Fine-Tuning, 0.1~1% 파라미터만 학습해 fine-tune 비용을 10~20배 줄이는 기법군)가 부활시켰다.
+원래 모델 가중치는 동결하고, 작은 저랭크 어댑터만 작업별로 학습·저장하면 된다.
+모델 사본을 만들 필요 없이 어댑터(보통 수 MB)만 저장하면 되므로 여러 작업을 효율적으로 다룰 수 있다.
+<Cite id="hu2021" />
+
+---
+
+## 현재 트렌드 — 디코더-only로 수렴하는 LLM 생태계
+
+2024–2026년 LLM 생태계를 살펴보면, 거의 모든 frontier 모델이 디코더-only 구조다.
+
+| 모델 | 회사 | 연도 | 구조 |
+|------|------|------|------|
+| GPT-4 / GPT-4o | OpenAI | 2023–24 | Decoder-only (추정) |
+| Claude 3, 4 | Anthropic | 2024–25 | Decoder-only (추정) |
+| Llama 2, 3, 4 | Meta | 2023–25 | Decoder-only (공개) |
+| Gemini 1, 2 | Google | 2024–25 | Decoder-only (대부분) |
+| DeepSeek-V2, V3 | DeepSeek | 2024–25 | Decoder-only |
+| Mistral, Mixtral | Mistral | 2023–25 | Decoder-only |
+
+### 왜 디코더-only가 이겼는가?
+
+여러 이유가 누적됐다.
+
+1. **생성이 통합 인터페이스다.** 분류도 "이 문장의 감정은? → 긍정"이라고 생성하면 된다. 모든 작업을 텍스트 생성으로 환원할 수 있다.
+2. **In-context learning과 잘 맞는다.** Causal mask는 prompt와 생성을 같은 메커니즘으로 다룬다.
+3. **KV-cache 효율.** Causal mask 덕분에 이미 계산한 attention key/value를 재사용할 수 있어 추론이 빠르다.
+4. **사전학습 신호가 단순하다.** "다음 토큰 예측" 하나로 모든 텍스트에서 학습 가능. MLM처럼 마스킹 비율을 튜닝할 필요 없다.
+5. **GPT의 성공이 만든 관성.** 첫 큰 성공이 GPT 계열에서 나오면서 데이터·인프라·연구가 한 방향으로 몰렸다.
+
+### 그런데 BERT 계열은 죽었는가? — 아니다
+
+디코더-only가 frontier 생성 모델을 지배하지만, BERT 계열은 다른 영역에서 살아남았다 — 오히려 더 중요해졌다.
+
+1. **검색·임베딩** — Sentence-BERT(2019), ColBERT(2020), ColBERTv2(2022)는 "양질의 문장 임베딩"이 필요한 검색·RAG의 표준이다. 디코더 모델은 양방향 문맥을 못 보기 때문에 임베딩 품질이 떨어진다.
+2. **분류·토큰 분류** — 회사가 1000건의 라벨로 분류기를 만들 때, 175B LLM API를 매번 호출하기보단 ModernBERT를 fine-tune하는 게 빠르고 싸다.
+3. **RAG의 retriever 단계** — LLM(생성) 앞에 BERT 계열(검색)이 붙는 하이브리드가 표준이 됐다.
+
+### 2025년의 재평가 — 인코더-디코더는 정말 죽었나?
+
+흥미롭게도 2025년에는 인코더-디코더 구조를 다시 평가하는 연구들이 나왔다.
+같은 파라미터 예산이라면 인코더-디코더가 더 좋은 추론 효율을 낸다는 결과들이다.
+"디코더-only가 영원한 답은 아닐 수도 있다"는 신호다.
+역사는 다시 한 바퀴 돌고 있다.
+
+![2024-2026 LLM 생태계 — 왼쪽 "생성/대화" 영역(GPT-4, Claude, Llama, Gemini = 디코더-only), 오른쪽 "검색/임베딩/분류" 영역(ModernBERT, ColBERT, Sentence-BERT = 인코더-only), 가운데 "번역/요약" 일부(T5/BART = 인코더-디코더). 두 갈래가 각자 영역에서 살아남는 그림](/diagrams/week-6/bert-gpt-7.png)
+
+위 그림은 현재 LLM 생태계의 분화를 보여준다 — 디코더가 frontier를 지배하지만, 인코더는 아래쪽에서 인프라를 떠받친다.
+
+---
+
+## 정리: 다음 단계로
+
+이 토픽에서 배운 핵심을 정리하면 이렇다.
+
+1. **같은 Transformer에서 BERT와 GPT가 갈라졌다.** 차이는 attention mask 한 줄과 학습 목표(MLM vs Causal LM).
+2. **BERT는 양방향 이해, GPT는 단방향 생성.** 각자 잘하는 영역이 다르다.
+3. **사전학습-미세조정 → In-context learning → RLHF/DPO** 로 NLP의 작업 적용 방식이 진화했다.
+4. **2024–2026 frontier는 디코더-only이지만, BERT 계열은 검색·임베딩에서 핵심.** 둘 다 살아 있다.
+
+이 토픽의 두 모델은 다음 두 토픽으로 자연스럽게 이어진다.
+
+- [**Scaling Law**](/week/6/scaling-law) — GPT-2 → GPT-3 → GPT-4의 스케일업이 어떤 법칙을 따르는가? "왜 더 크면 더 좋은가"의 이론.
+- [**토크나이저**](/week/6/tokenizer) — BERT는 WordPiece, GPT는 BPE. 토크나이저 선택이 모델 성격에 어떻게 영향을 주는가? 어휘 사전을 어떻게 만드는가의 구체적 알고리즘.
+
+여기까지 따라왔다면 ChatGPT가 어떤 패밀리에 속하는지, 회사 검색 시스템에 왜 BERT가 쓰이는지, 그리고 LLM 알고리즘 논문에서 "decoder-only", "causal mask", "in-context learning"이라는 단어가 나올 때 무엇을 떠올려야 할지가 머릿속에 자리 잡았을 것이다.
+<Cite id="cs224n" />

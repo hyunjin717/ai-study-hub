@@ -1,0 +1,268 @@
+metadata:
+  week: 5
+  generated_at: "2026-05-07T00:00:00Z"
+  total_questions: 15
+  by_type:
+    why: 3
+    mechanism: 4
+    tradeoff: 3
+    connection: 4
+    counterfactual: 1
+  by_difficulty:
+    basic: 4
+    intermediate: 7
+    advanced: 4
+
+questions:
+  # ─── 텍스트 전처리 · 임베딩 (text-embedding) ───
+
+  - id: "w5-text-embedding-why-1"
+    question: "왜 원-핫 인코딩으로는 단어의 의미를 표현할 수 없나요? '차원 폭발'만이 문제인가요?"
+    type: why
+    difficulty: basic
+    topics: ["w5-text-embed"]
+    section_refs:
+      - slug: "text-embedding"
+        week: 5
+        heading: "원-핫-인코딩의-한계--정수에서-벡터로"
+        label: "원-핫 인코딩의 두 가지 한계"
+    answer: |
+      두 가지 본질적 한계가 있고, 차원 폭발은 그중 하나일 뿐입니다. 첫째, 어휘 크기 $V \approx 50{,}000$이면 단어 1개당 5만 차원 벡터가 필요하고, 1000-뉴런 입력층의 가중치가 5천만 개로 폭발하며 메모리의 99.998%가 0으로 낭비됩니다. 더 근본적인 둘째 문제는 **모든 단어 쌍의 코사인 유사도가 0**이라는 점입니다. 서로 다른 단어의 원-핫 벡터는 1이 있는 자리가 다르므로 내적 $\text{one-hot}(\text{dog}) \cdot \text{one-hot}(\text{puppy}) = 0$이 되어, "dog-puppy"가 "dog-apple"만큼 무관하게 처리됩니다. 즉 의미 거리를 표현할 공간 자체가 없습니다. 해결책은 고차원 sparse를 저차원 dense 벡터(보통 100~768차원)로 매핑하는 임베딩 행렬 $E \in \mathbb{R}^{V \times d}$를 학습하는 것입니다. **왜 중요한가:** 이 두 한계가 분산 표현(Word2Vec) 등장의 직접적 원인이며, "의미를 dense 벡터의 기하학적 구조에 담는다"는 발상이 이후 BERT의 contextual embedding과 RAG 인프라 전체로 이어지는 출발점입니다.
+    sources: ["cs224n", "mikolov2013word2vec"]
+    key_insight: "원-핫의 진짜 문제는 메모리가 아니라 '$\\cos = 0$' — 의미 관계를 담을 공간이 없다는 점이다."
+
+  - id: "w5-text-embedding-mechanism-1"
+    question: "Negative Sampling은 어떻게 어휘 100만 개에 대한 softmax 비용을 회피하나요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w5-text-embed"]
+    section_refs:
+      - slug: "text-embedding"
+        week: 5
+        heading: "word2vec--분산-표현의-본격-등장"
+        label: "Negative Sampling의 트릭"
+    answer: |
+      원래 Skip-gram의 softmax 분모 $\sum_{w \in \mathcal{V}} \exp(\mathbf{v}_w \cdot \mathbf{v}_I)$는 어휘 전체 $|\mathcal{V}| = 10^6$에 대한 합이라, 한 학습 스텝마다 100만 번의 내적이 필요합니다. Negative Sampling은 이 다중 분류 문제를 **이진 분류 $k+1$개**로 바꿉니다. 정답 (중심, 주변) 쌍 1개는 1로 분류하고, 노이즈 분포 $P_n(w) \propto \text{freq}(w)^{3/4}$에서 무작위로 뽑은 가짜 쌍 $k$개($k=5\sim20$)는 0으로 분류합니다. 손실은 $\log \sigma(\mathbf{v}_O \cdot \mathbf{v}_I) + \sum_{j=1}^{k} \log \sigma(-\mathbf{v}_{w_j} \cdot \mathbf{v}_I)$로 단순화되어, 한 스텝의 비용이 $|\mathcal{V}| \to k+1$로 떨어집니다 — 약 5만 배 빠릅니다. 핵심 직관은 "100만 지선다 객관식"을 "OX 문제 6~21개"로 바꿔 푸는 것입니다. **왜 중요한가:** 이 트릭이 없었다면 대규모 코퍼스에서 dense word vector 학습이 사실상 불가능했고, Word2Vec의 폭발적 보급(2013-2018)과 그 위에 세워진 NLP 표준 baseline 시대도 오지 않았을 것입니다.
+    sources: ["mikolov2013distributed", "cs224n"]
+    key_insight: "Softmax 회피의 본질은 '정답 1개 vs 모두'를 '정답 1개 vs 가짜 $k$개'로 줄이는 샘플링 근사다."
+
+  - id: "w5-text-embedding-tradeoff-1"
+    question: "정적 임베딩(Word2Vec)과 동적 임베딩(BERT)의 트레이드오프는 무엇인가요? 항상 BERT가 우월한가요?"
+    type: tradeoff
+    difficulty: intermediate
+    topics: ["w5-text-embed"]
+    section_refs:
+      - slug: "text-embedding"
+        week: 5
+        heading: "정적-임베딩의-결정적-한계--다의어-문제"
+        label: "정적 vs 동적 임베딩 비교"
+      - slug: "text-embedding"
+        week: 5
+        heading: "문맥-임베딩으로의-진화--contextual-embedding"
+        label: "BERT의 contextual embedding"
+    answer: |
+      품질 축에서는 BERT가 압도적입니다. Word2Vec은 한 단어 = 한 벡터라서 "배가 고프다"의 '배', "배를 타다"의 '배', "배를 먹다"의 '배'가 모두 같은 벡터를 받아 다의어를 처리할 수 없습니다. BERT는 self-attention으로 문장 전체를 보고 문맥별로 다른 벡터를 출력해 다의어를 자연스럽게 푼다. 그러나 비용 축에서는 정반대입니다 — Word2Vec은 lookup table 한 번이면 끝(수 마이크로초)이지만, BERT는 12층 Transformer 추론이 필요해 약 1000배 느리고 메모리도 GB 단위입니다. 그래서 2026년 현재도 (1) 단순 키워드 분류기, (2) 모바일/임베디드 환경의 의미 검색 baseline, (3) 학습 시각화·디버깅에서는 정적 임베딩이 살아 있습니다. RAG 산업 표준은 sentence-transformer(BERT 계열)이지만 Hybrid Search의 sparse retrieval은 BM25(TF-IDF의 후예)가 담당합니다. **왜 중요한가:** "최신 = 무조건 우월"이 아니라 비용·정확도·인프라 제약으로 결정된다는 사실을 보여주는 대표 사례이며, 6주차 BERT vs GPT의 사전학습-미세조정 패러다임이 왜 비싸도 가치가 있는지를 가늠하는 기준선이 됩니다.
+    sources: ["devlin2019", "mikolov2013word2vec", "cs224n"]
+    key_insight: "BERT는 다의어를 풀지만 Word2Vec보다 1000배 느리다. RAG에서 dense+sparse 하이브리드를 쓰는 이유다."
+
+  - id: "w5-text-embedding-connection-1"
+    question: "$\\mathbf{v}_{\\text{king}} - \\mathbf{v}_{\\text{man}} + \\mathbf{v}_{\\text{woman}} \\approx \\mathbf{v}_{\\text{queen}}$ 같은 의미 산술이 가능한 수학적 이유는 무엇이며, 분산 가설과 어떻게 연결되나요?"
+    type: connection
+    difficulty: advanced
+    topics: ["w5-text-embed"]
+    section_refs:
+      - slug: "text-embedding"
+        week: 5
+        heading: "분산-가설과-분산-표현--단어의-친구를-보면-의미를-안다"
+        label: "분산 가설과 분산 표현"
+      - slug: "text-embedding"
+        week: 5
+        heading: "word2vec--분산-표현의-본격-등장"
+        label: "Word2Vec의 의미 산술"
+    answer: |
+      의미 산술의 뿌리는 분산 가설(Firth, 1957)에서 시작합니다 — "단어는 함께 다니는 친구를 보면 안다." Skip-gram의 목적함수 $\log p(w_O \mid w_I) \propto \mathbf{v}_O \cdot \mathbf{v}_I$는 "비슷한 문맥에 등장하는 단어는 비슷한 벡터"가 되도록 학습합니다. 그 결과 의미의 각 축(왕족성, 성별, 단복수 등)이 벡터 공간의 **선형 방향**으로 분리되어 인코딩되는 현상이 자연스럽게 일어납니다. king과 man은 "왕족성"에서 다르고 "성별"에서 같으므로 $\mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}}$이 "왕족성" 방향 벡터가 되고, 여기에 $\mathbf{v}_{\text{woman}}$의 "성별: 여성" 정보를 더하면 queen 근처에 도달합니다. 2014년 Levy & Goldberg는 SGNS(Skip-gram + Negative Sampling)가 사실상 PMI 행렬 $\log \frac{P(w, c)}{P(w)P(c)}$의 분해와 등가임을 증명했고, 이는 의미 산술이 우연이 아니라 통계적 동시출현 구조의 선형 인수분해라는 점을 수학적으로 뒷받침합니다. **왜 중요한가:** 이 발견은 "신경망 임베딩"과 "전통 행렬 분해(LSA, SVD)"가 같은 가족임을 통합적으로 설명하며, 6주차 Transformer의 self-attention이 결국 더 정교한 동시출현 통계 학습이라는 관점을 가능하게 합니다.
+    sources: ["mikolov2013word2vec", "harris1954distributional", "levy2014word2vec-mf"]
+    key_insight: "의미 산술은 마법이 아니라 PMI 행렬 분해의 선형 구조 — 분산 가설이 벡터 공간의 기하학으로 환원된 결과다."
+
+  # ─── RNN · LSTM · GRU (rnn-lstm) ───
+
+  - id: "w5-rnn-lstm-why-1"
+    question: "왜 시퀀스 데이터에 MLP나 1D CNN이 아니라 RNN을 써야 하나요?"
+    type: why
+    difficulty: basic
+    topics: ["w5-rnn"]
+    section_refs:
+      - slug: "rnn-lstm"
+        week: 5
+        heading: "시퀀스-데이터의-도전-mlpcnn은-왜-부족한가"
+        label: "MLP/CNN의 한계와 RNN의 필요성"
+    answer: |
+      세 가지 이유 때문입니다. 첫째, MLP는 **고정 크기 입력**만 받습니다. 100단어 문장과 5단어 문장을 같은 신경망에 넣으려면 가장 긴 길이로 padding해야 하는데, 100단어 × 300차원 임베딩 = 30,000차원 입력에 1000-뉴런 첫 층만 3천만 파라미터가 됩니다. 둘째, MLP는 **위치마다 다른 가중치**를 학습해서 "1번 위치의 고양이"와 "50번 위치의 고양이"를 별개로 배웁니다 — 같은 단어의 의미가 위치별로 흩어져 일반화가 안 됩니다. 셋째, 1D CNN은 가중치 공유로 첫 두 문제는 풀지만 윈도우 크기가 고정이라 50단어 떨어진 단어 사이의 의존성을 잡으려면 매우 깊은 네트워크가 필요합니다. RNN은 (1) 같은 작은 신경망을 시간 단계마다 재사용해 가변 길이 처리, (2) 시간 축 가중치 공유로 위치 무관 학습, (3) 은닉 상태 $h_t$로 멀리 떨어진 정보 전달을 한 번에 해결합니다. **왜 중요한가:** "이전 정보를 어떻게 다음으로 넘길 것인가"라는 시퀀스 패러다임의 핵심 질문은 NLP, 음성, 시계열, 단백질, 강화학습 trajectory까지 모든 시퀀스 도메인의 출발점이며, LSTM·Mamba·Transformer까지 이어지는 모든 후속 모델이 이 질문의 답변 변형입니다.
+    sources: ["cs224n", "rumelhart1986"]
+    key_insight: "RNN의 본질은 '시간 축 가중치 공유 + 은닉 상태'다 — 가변 길이와 위치 일반화를 동시에 푼다."
+
+  - id: "w5-rnn-lstm-mechanism-1"
+    question: "LSTM의 cell state가 정확히 어떻게 기울기 소실을 해결하나요? 어떤 수식 패턴이 핵심인가요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w5-rnn"]
+    section_refs:
+      - slug: "rnn-lstm"
+        week: 5
+        heading: "lstm-cell-state와-3개의-gate"
+        label: "LSTM cell state 업데이트 식"
+      - slug: "rnn-lstm"
+        week: 5
+        heading: "기울기-소실폭발-bptt의-본질적-한계"
+        label: "곱셈 chain의 한계"
+    answer: |
+      Vanilla RNN의 BPTT 기울기는 $\prod_{k=t+1}^{T} \frac{\partial h_k}{\partial h_{k-1}} = \prod \text{diag}(\tanh'(\cdot)) \cdot W_{hh}$ 형태의 **곱셈 chain**이라, 각 항이 평균 0.5라면 50 step 후 $0.5^{50} \approx 9 \times 10^{-16}$로 신호가 소멸됩니다. LSTM의 핵심 수식은 cell state 업데이트 $C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$입니다 — 곱셈 chain이 **덧셈 chain**으로 바뀐 점이 결정적입니다. forget gate $f_t \approx 1$, input gate $i_t \approx 0$이면 $C_t \approx C_{t-1}$로 cell state가 가중치 행렬 변환 없이 직통으로 흐릅니다. 역전파 시 $\partial C_t / \partial C_{t-1} \approx f_t$인데 sigmoid 출력의 적절한 학습으로 0.9~1 부근에 머물 수 있어, $0.95^{50} \approx 0.08$ 정도로 신호가 살아남습니다. 즉 LSTM은 "곱셈 chain을 우회하는 고속도로(cell state) + 게이트로 그 위에 무엇을 더하고 뺄지 결정"하는 구조입니다. **왜 중요한가:** 이 곱셈→덧셈 chain 전환은 4주차 ResNet의 $H(x) = F(x) + x$와 정확히 같은 원리이며(시간 축 vs 깊이 축), Mamba의 selective state까지 이어지는 "정보의 직통 경로" 패러다임의 시간 버전 원형입니다.
+    sources: ["hochreiter1997", "bengio1994", "olah2015lstm"]
+    key_insight: "LSTM의 비밀은 게이트가 아니라 $C_t = f \\odot C_{t-1} + i \\odot \\tilde{C}$의 덧셈 구조 — 곱셈 chain을 끊은 우회로다."
+
+  - id: "w5-rnn-lstm-connection-1"
+    question: "LSTM의 cell state와 ResNet의 skip connection이 '같은 원리'라는 게 정확히 무슨 뜻인가요?"
+    type: connection
+    difficulty: advanced
+    topics: ["w5-rnn", "w4-resnet"]
+    section_refs:
+      - slug: "rnn-lstm"
+        week: 5
+        heading: "lstm-cell-state와-3개의-gate"
+        label: "곱셈 chain → 덧셈 chain"
+    answer: |
+      두 모델은 정확히 같은 수학적 패턴을 다른 축에 적용한 형제입니다. ResNet은 깊이 축에서 $H(x) = F(x) + x$로 입력을 출력에 직접 더해, 역전파 시 $\partial H / \partial x = \partial F / \partial x + 1$이 되어 기울기에 항상 +1이 보장됩니다(곱셈 chain이 끊깁니다). LSTM은 시간 축에서 $C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$로 이전 cell state를 직접 더해, $\partial C_t / \partial C_{t-1} \approx f_t$로 게이트 학습으로 1에 가까이 유지할 수 있습니다. 차이는 ResNet은 항등 통로($+x$)가 학습 없이 고정이고, LSTM은 forget gate가 통로 폭을 입력 의존적으로 조절한다는 점입니다 — 그래서 LSTM은 "선택적 ResNet"인 셈입니다. 이 통찰을 일반화하면 (1) ResNet(깊이 축 + 고정 항등), (2) LSTM(시간 축 + 학습 게이트), (3) Highway Networks(깊이 축 + 학습 게이트), (4) Mamba selective state(시간 축 + 입력 의존 SSM)가 모두 "곱셈 chain을 우회하는 직통 경로"라는 같은 가족으로 묶입니다. **왜 중요한가:** 이 가족 구조를 이해하면 새 아키텍처를 볼 때 "어느 축에서 곱셈 chain을 어떻게 끊었나?"라는 통일된 렌즈로 분석할 수 있고, 6주차 Transformer의 residual connection이 왜 학습 안정성에 결정적인지도 같은 원리로 설명됩니다.
+    sources: ["resnet2015", "hochreiter1997", "olah2015lstm"]
+    key_insight: "ResNet과 LSTM은 같은 식 — '곱셈 chain → 덧셈 chain'을 깊이/시간 축에 각각 적용한 쌍둥이다."
+
+  - id: "w5-rnn-lstm-counterfactual-1"
+    question: "만약 1997년에 LSTM이 등장하지 않았다면, 2017년 Transformer까지의 NLP는 어떻게 진행됐을까요?"
+    type: counterfactual
+    difficulty: intermediate
+    topics: ["w5-rnn"]
+    section_refs:
+      - slug: "rnn-lstm"
+        week: 5
+        heading: "lstm-cell-state와-3개의-gate"
+        label: "LSTM의 등장 배경"
+    answer: |
+      Vanilla RNN으로는 30단어를 넘는 문장에서 기울기 소실이 너무 심해 안정적 학습이 불가능했고, 그래서 2010년대 초까지 NLP의 주류는 통계 기반 기계번역(SMT)과 phrase-based system이었습니다. LSTM 없이 Seq2Seq(2014, Sutskever)가 가능했을지부터 회의적입니다 — Sutskever 논문 자체가 4층 LSTM에 의존했고, 입력을 거꾸로 뒤집는 트릭조차 LSTM의 게이트 안정성 위에 쌓인 것이었습니다. 따라서 (1) Bahdanau attention(2015) 같은 RNN 기반 attention이 늦어지거나 다른 형태로 등장했을 가능성이 크고, (2) NLP 커뮤니티가 sequence modeling 자체에 회의적이 되어 attention-only 아이디어로의 전환이 더 일찍 일어났을 수도 있고, (3) 반대로 SMT가 더 오래 지배해 신경망 NLP 자체가 늦어졌을 수도 있습니다. 흥미롭게도 게이트 메커니즘의 핵심 직관(정보 흐름의 선택적 통과)은 GRU(2014), Highway Network(2015), ResNet(2015), Transformer의 gating, 그리고 Mamba의 selective state까지 이어졌으니 — LSTM이 없었어도 누군가는 "곱셈 chain 우회" 아이디어에 도달했을 것입니다. **왜 중요한가:** 이 반사실적 사고는 단일 논문(LSTM, 1997)이 20년 후 ChatGPT까지 이어지는 인과 사슬을 보여주며, 현재 우리가 당연하게 쓰는 게이팅 메커니즘이 사실 매우 비싼 발견이었다는 점을 일깨웁니다.
+    sources: ["hochreiter1997", "sutskever2014seq2seq", "cs224n"]
+    key_insight: "LSTM 없이는 Seq2Seq도 BERT도 ChatGPT도 위태롭다 — 1997년의 한 논문이 NLP 25년의 인과를 결정했다."
+
+  # ─── Seq2Seq · Attention (attention) ───
+
+  - id: "w5-attention-why-1"
+    question: "왜 Seq2Seq에 Attention이 필요했나요? Bottleneck 문제가 정확히 무엇인가요?"
+    type: why
+    difficulty: basic
+    topics: ["w5-attention"]
+    section_refs:
+      - slug: "attention"
+        week: 5
+        heading: "seq2seq의-한계--bottleneck-문제"
+        label: "Bottleneck 문제와 길이별 BLEU 하락"
+    answer: |
+      Seq2Seq(Sutskever 2014)는 인코더 LSTM이 입력 문장 전체를 마지막 hidden state $h_T$ **단 하나의 고정 차원 벡터**(보통 1000차원)에 압축하고, 디코더가 이 벡터를 풀어서 출력을 생성하는 구조입니다. 문제는 5단어짜리 "I love you"와 50단어짜리 복문이 같은 1000차원에 들어가야 한다는 점입니다. 정보 이론적으로 50단어 문장의 가능한 경우의 수가 5단어보다 기하급수적으로 많은데 표현 공간은 같으므로, 비둘기집 원리에 따라 정보 손실이 불가피합니다. Cho(2014)와 Bahdanau(2015)의 측정 결과 30단어를 넘으면 BLEU가 급락(예: 26.7 → 17.0)했습니다. 핵심 직관은 통역사가 30초 발언을 한 번에 듣고 외워서 옮기려면 처음 부분이 흐릿해지는 것과 같습니다. Attention의 해결책은 인코더의 모든 hidden state $h_1, \ldots, h_T$를 디코더가 매 출력 시점마다 가중합으로 다시 참조하는 것입니다 — 즉 "한 번 압축"을 "매번 동적으로 들춰보기"로 바꾼 발상의 전환입니다. **왜 중요한가:** Bottleneck 문제는 단지 번역의 문제가 아니라 모든 정보 압축 신경망의 일반 문제로 인식되었고, 이후 모든 대규모 모델(BERT, GPT, Claude)이 "단일 벡터에 압축하지 않고 여러 위치를 동시 참조"하는 attention 패턴을 기본으로 채택한 분기점이 됐습니다.
+    sources: ["sutskever2014seq2seq", "bahdanau2015attention", "cs224n"]
+    key_insight: "Bottleneck은 '5단어와 50단어를 같은 차원에 담을 수 없다'는 정보 이론 한계 — Attention이 이를 해소한다."
+
+  - id: "w5-attention-mechanism-1"
+    question: "Bahdanau attention은 왜 hard alignment 대신 soft alignment를 쓰나요? softmax가 어떤 역할을 하나요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w5-attention"]
+    section_refs:
+      - slug: "attention"
+        week: 5
+        heading: "bahdanau-attention--동적-정렬의-탄생"
+        label: "Soft alignment의 탄생"
+    answer: |
+      가장 단순한 발상은 매 출력 시점에 입력 위치 하나를 골라 그 hidden state만 쓰는 것 — 즉 $j^* = \arg\max_j e_{ij}$인 hard alignment입니다. 그러나 $\arg\max$는 미분 불가능해서 역전파로 학습할 수 없습니다. Bahdanau의 우아한 해결책은 softmax로 모든 위치에 가중치 $\alpha_{ij} = \exp(e_{ij}) / \sum_k \exp(e_{ik})$를 분배하는 것입니다. 가중치 자체가 미분 가능하므로 역전파가 흐르고, 그 결과 모델이 **명시적 supervision 없이도 정렬을 발견**합니다. 점수는 $e_{ij} = v^T \tanh(W_1 s_{i-1} + W_2 h_j)$ 형태의 작은 MLP가 계산하는데, 풀어 읽으면 "디코더 상태 $s_{i-1}$을 보고 인코더의 $j$번째 위치가 얼마나 관련 있는지"를 학습으로 결정한다는 뜻입니다. 그렇게 만든 컨텍스트 벡터 $c_i = \sum_j \alpha_{ij} h_j$는 매 시점마다 새로 계산되며, 학습 후 $\alpha_{ij}$ 행렬을 시각화하면 "European Economic Area ↔ zone économique européenne" 같은 어순 뒤집힘도 사람이 매긴 정렬과 일치합니다. **왜 중요한가:** soft alignment는 단지 미분 가능하게 만든 트릭이 아니라, "선택을 학습 가능한 분포로 표현한다"는 패러다임 자체를 NLP에 도입한 것이며, 이 아이디어가 6주차 Transformer의 self-attention, 그리고 RAG의 retrieval 단계까지 그대로 이어집니다.
+    sources: ["bahdanau2015attention", "cs224n"]
+    key_insight: "Soft alignment의 진짜 가치는 '미분 가능'이 아니라 '명시적 정답 라벨 없이도 정렬을 발견'한다는 점이다."
+
+  - id: "w5-attention-tradeoff-1"
+    question: "Bahdanau의 additive score와 Luong의 dot-product score의 트레이드오프는 무엇인가요? 왜 Transformer는 dot-product를 채택했나요?"
+    type: tradeoff
+    difficulty: intermediate
+    topics: ["w5-attention"]
+    section_refs:
+      - slug: "attention"
+        week: 5
+        heading: "luong-변형과-qkv-일반화"
+        label: "score 함수 변형 비교"
+    answer: |
+      Bahdanau additive score $v^T \tanh(W_1 s + W_2 h)$는 작은 2층 MLP라 학습 파라미터가 $W_1, W_2, v$ 세 개로 가장 무겁지만, $\tanh$ 비선형성과 학습된 projection으로 차원 분산을 자체 흡수해 안정적입니다. Luong dot $s^T h$는 학습 파라미터가 0개로 가장 단순·빠르고 GPU 행렬곱 한 번이면 끝이라 병렬화가 쉽지만, 차원 $d$가 커지면 $\text{Var}(s^T h) = d$로 분산이 폭발해 softmax가 한 항에 몰리는 **포화**가 일어나고 기울기가 사라집니다. Luong general $s^T W h$는 그 사이 절충(파라미터 1개)입니다. 실험상 일반적인 차원에서는 dot이 단순함과 성능의 균형이 가장 좋았고, Vaswani 팀(2017)은 dot의 분산 문제를 $\sqrt{d_k}$로 나누는 한 줄로 해결해 — $\text{Attention}(Q,K,V) = \text{softmax}(QK^T / \sqrt{d_k}) V$ — Transformer의 표준이 됐습니다. dot-product를 선택한 결정적 이유는 **GPU 친화성**입니다: 큰 행렬곱 한 번으로 모든 쌍의 점수를 계산할 수 있어 병렬화 효율이 압도적이며, 이는 100B+ 파라미터 학습이 가능해진 핵심 요인 중 하나입니다. **왜 중요한가:** 이 트레이드오프는 "단순한 연산 + 보정 트릭"이 "복잡한 학습 가능 모듈"보다 대규모 시스템에서 더 강하다는 일반 원칙의 사례이며, 6주차 √dk 스케일링 토픽과 직접 이어집니다.
+    sources: ["bahdanau2015attention", "luong2015attention", "attention2017"]
+    key_insight: "dot이 additive를 이긴 건 정확도 때문이 아니라 GPU 병렬화 때문 — 단순함 + $\\sqrt{d_k}$ 보정의 승리다."
+
+  - id: "w5-attention-connection-1"
+    question: "Q/K/V 일반화가 왜 attention의 '보편 형식'으로 불리나요? 도서관 비유로 정확히 어떻게 이해해야 하나요?"
+    type: connection
+    difficulty: advanced
+    topics: ["w5-attention"]
+    section_refs:
+      - slug: "attention"
+        week: 5
+        heading: "luong-변형과-qkv-일반화"
+        label: "Q/K/V 일반화"
+      - slug: "attention"
+        week: 5
+        heading: "self-attention으로-가는-다리--6주차로의-연결"
+        label: "Self-Attention으로의 연결"
+    answer: |
+      도서관 비유에서 — Query는 "내 머릿속 질문"("머신러닝에 대해 알고 싶어"), Key는 "각 책의 색인 카드/제목"("Deep Learning"), Value는 "책 안의 실제 본문"입니다. 검색 절차는 (1) 내 Query와 각 Key가 얼마나 잘 맞는지 점수($QK^T$), (2) softmax로 0~1 가중치 정규화, (3) 가중치만큼 모든 Value를 섞어 답을 만들기($\sum \alpha_j V_j$)입니다 — 한 권만 들고 가는 게 아니라 관련 있는 여러 권을 비율대로 섞어 읽는 셈입니다. 이 관점에서 Bahdanau도 Luong도 모두 Q/K/V의 특수 경우입니다 — Bahdanau에서 Q는 디코더 상태 $s_{i-1}$, K와 V는 모두 인코더 hidden state $h_j$로부터 (같은 출처). Self-attention은 한 걸음 더 나아가 Q, K, V를 모두 같은 시퀀스에서 만든 것입니다 — 문장 안의 각 토큰이 다른 모든 토큰과 자기 점수를 매겨 자기 표현을 갱신합니다. 이 형식이 보편적인 이유는 (1) cross-attention(Seq2Seq), (2) self-attention(Transformer), (3) memory network, (4) RAG의 retrieval, (5) graph neural network, (6) Perceiver의 cross-modal 융합까지 — "찾기와 모으기"가 필요한 모든 신경망 구조가 이 추상화로 환원되기 때문입니다. **왜 중요한가:** Q/K/V를 보편 형식으로 받아들이면 6주차 Transformer가 갑자기 새 발명품이 아니라 "self가 추가된 attention"으로 자연스럽게 이어지고, RAG에서 외부 메모리를 K/V로 보고 LLM을 Q 생성기로 보는 통합 관점도 가능해집니다.
+    sources: ["bahdanau2015attention", "luong2015attention", "attention2017"]
+    key_insight: "Attention의 보편 형식은 도서관 검색 그 자체다 — Query×Key 점수로 Value들을 가중평균해 답을 만든다."
+
+  # ─── [선택] 임베딩 방법론 (embedding-methods) ───
+
+  - id: "w5-embedding-methods-tradeoff-1"
+    question: "Skip-gram과 CBOW는 같은 분산 가설에서 출발했는데, 왜 둘이 다른 결과를 내나요?"
+    type: tradeoff
+    difficulty: basic
+    topics: ["w5-embedding-methods"]
+    section_refs:
+      - slug: "embedding-methods"
+        week: 5
+        heading: "word2vec-상세--skip-gram-vs-cbow와-negative-sampling"
+        label: "Skip-gram vs CBOW 비교"
+    answer: |
+      방향이 정반대입니다. Skip-gram은 중심 단어 1개로 윈도우 안의 주변 단어들 각각을 독립적으로 예측합니다 — 한 등장당 학습 신호가 윈도우 크기만큼(예: 4개) 생성됩니다. CBOW는 주변 단어 4개의 임베딩을 평균해서 그 평균으로 중심 단어 1개를 예측합니다 — 한 등장당 신호가 1개뿐입니다. 결과는 (1) 희귀어 표현은 Skip-gram이 우수합니다(신호가 많아 잘 잡힘), (2) 빈도어와 학습 속도는 CBOW가 우수합니다(신호 1개라 빠른 수렴, 평균 효과로 노이즈 감소), (3) 형태소가 풍부한 한국어·터키어·핀란드어는 Skip-gram이 더 강함(희귀 활용형이 많음), (4) 영어 같은 빈도 분포 중심 언어는 CBOW가 빠르고 충분합니다. 실무 선택은 데이터 크기와 언어 특성에 따릅니다 — 작은 코퍼스에서 희귀어가 중요하면 Skip-gram, 큰 코퍼스에서 속도가 중요하면 CBOW. **왜 중요한가:** 이 트레이드오프는 "예측 방향이 통계 추정의 분산-편향에 영향을 준다"는 일반 원리의 사례이며, 같은 분산 가설에서 출발해도 신호 설계가 결과를 가른다는 점은 이후 BERT의 MLM, GPT의 다음-토큰-예측 같은 사전학습 목표 설계의 트레이드오프 분석에 직접 적용됩니다.
+    sources: ["mikolov2013word2vec", "mikolov2013distributed"]
+    key_insight: "Skip-gram은 '한 단어가 4개 신호 생성', CBOW는 '4개 단어가 1개 신호 평균' — 신호 설계가 결과를 가른다."
+
+  - id: "w5-embedding-methods-mechanism-1"
+    question: "FastText는 어떻게 학습 시 본 적 없는 신조어(예: 'GPT-5')의 벡터를 만들 수 있나요?"
+    type: mechanism
+    difficulty: intermediate
+    topics: ["w5-embedding-methods"]
+    section_refs:
+      - slug: "embedding-methods"
+        week: 5
+        heading: "fasttext--서브워드-n-gram으로-oov-정복"
+        label: "FastText의 서브워드 분해"
+    answer: |
+      Word2Vec/GloVe는 "단어 = 단어 전체 1개 벡터"라 학습 시 못 본 단어는 OOV(Out-Of-Vocabulary)로 끝나지만, FastText(Bojanowski 2017)는 단어를 **글자 n-gram의 합**으로 표현해서 이 문제를 푼다. "eating"은 글자 3-gram 기준 $G(\text{eating}) = \{\langle\text{ea}, \text{eat}, \text{ati}, \text{tin}, \text{ing}, \text{ng}\rangle\}$로 분해되고, 단어 벡터는 $w = \sum_{g \in G(w)} z_g$ — n-gram 벡터들의 합입니다. 학습 자체는 Skip-gram + Negative Sampling 그대로 사용하되, 단어 벡터를 직접 학습하는 대신 n-gram 벡터들을 학습합니다. 신조어 "GPT-5"가 들어오면 그 글자 n-gram들($\langle$GP, GPT, PT-, T-5, -5$\rangle$)이 다른 단어에서 학습되어 있다면 그 합으로 벡터를 만들 수 있고, 오타 "inteligence"도 "intelligence"와 n-gram의 약 80%를 공유하므로 거의 같은 벡터를 얻습니다. 비용은 학습 시간이 약 1.5~2배(n-gram 만큼) 증가하는 것입니다. 한계는 다의어는 여전히 못 푼다는 점 — "배가 고프다"의 '배'와 "배를 타다"의 '배'는 같은 n-gram을 공유해 같은 벡터를 받습니다. **왜 중요한가:** FastText의 글자 n-gram 합이 직접 살아남진 못했지만, "단어를 더 작은 통계 단위로 쪼개기"라는 정신은 BPE(GPT)와 WordPiece(BERT) 같은 현대 서브워드 토크나이저로 일반화되어 모든 LLM의 기본 인프라가 됐습니다.
+    sources: ["bojanowski2017fasttext", "mikolov2013distributed"]
+    key_insight: "FastText는 OOV를 'n-gram 합'으로 푼다 — 형태적 변화에는 강하지만 의미적 다의어는 여전히 못 푼다."
+
+  - id: "w5-embedding-methods-connection-1"
+    question: "Word2Vec(SGNS)이 PMI 행렬 분해와 등가라는 발견(Levy & Goldberg 2014)이 왜 중요한가요?"
+    type: connection
+    difficulty: advanced
+    topics: ["w5-embedding-methods"]
+    section_refs:
+      - slug: "embedding-methods"
+        week: 5
+        heading: "word2vec-상세--skip-gram-vs-cbow와-negative-sampling"
+        label: "SGNS = PMI 분해의 등가성"
+      - slug: "embedding-methods"
+        week: 5
+        heading: "glove--전역-동시출현-통계의-행렬-분해"
+        label: "GloVe의 행렬 분해 관점"
+    answer: |
+      Levy & Goldberg(2014)는 Skip-gram + Negative Sampling이 사실상 PMI(Pointwise Mutual Information) 행렬 $\text{PMI}(w, c) = \log \frac{P(w, c)}{P(w)P(c)}$의 shift된 버전을 분해한다는 것을 수학적으로 증명했습니다 — 즉 $\mathbf{v}_w \cdot \mathbf{v}_c \approx \text{PMI}(w, c) - \log k$로 환원됩니다. 이 발견이 중요한 이유는 세 가지입니다. 첫째, "신경망 임베딩"과 "전통 SVD/LSA 행렬 분해"가 서로 다른 가족이 아니라 **같은 통계 구조의 다른 최적화 방법**임을 통합적으로 보여줍니다 — 1990년대 LSA와 2013년 Word2Vec이 같은 PMI를 푸는 방법이었던 셈입니다. 둘째, GloVe(2014, Pennington)가 명시적으로 동시출현 행렬 분해를 사용하는 이유를 설명합니다 — Word2Vec이 암묵적으로 하던 일을 GloVe는 명시적으로 합니다. 셋째, 의미 산술("왕-남자+여자=여왕")이 우연이 아니라 **PMI 통계의 선형 인수분해 구조**의 자연스러운 결과임을 수학적으로 뒷받침합니다. **왜 중요한가:** 이 통합 관점은 이후 모든 임베딩(BERT, sentence-transformer, OpenAI text-embedding-3)을 "코퍼스의 어떤 통계량을 어떻게 분해하는가"라는 단일 렌즈로 분석할 수 있게 했고, 6주차 Transformer의 self-attention을 "더 정교한 동적 동시출현 학습"으로 보는 현대적 관점의 이론적 기반이 됐습니다.
+    sources: ["levy2014word2vec-mf", "mikolov2013distributed", "pennington2014glove"]
+    key_insight: "SGNS = PMI 분해 — 신경망 임베딩과 전통 행렬 분해는 같은 통계를 푸는 다른 방법이었다."

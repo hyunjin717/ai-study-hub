@@ -308,7 +308,7 @@ def preprocess_mdx(text: str) -> str:
             return f"![{alt}]({embedded})"
         return m.group(0)
 
-    text = re.sub(r'!\[([^\]]*)\]\(([^)]+)\)', replace_img, text)
+    text = re.sub(r'!\[(.*?)\]\((/diagrams/[^)]+|diagrams/[^)]+)\)', replace_img, text)
 
     return text, display_maths, inline_maths
 

@@ -1,0 +1,377 @@
+
+## 이 토픽을 공부하는 이유
+
+[2주차에서 우리는 역전파](/week/2/backprop)를 배웠다. 신경망의 출력 오차를 거꾸로 흘려보내며 모든 가중치의 <Term id="gradient-descent">경사하강법</Term> 신호를 한 번에 계산하는 우아한 알고리즘이었다. 그런데 그 신경망은 모두 **고정 크기 입력**을 가정하고 있었다. 28×28 손글씨 이미지, 5×1 회귀 입력 — 모양이 정해진 수.
+
+하지만 현실의 데이터는 길이가 들쭉날쭉하다. "안녕"은 두 글자, "오늘 점심에 친구와 영화를 보고 카페에서 두 시간 동안 이야기했다"는 스무 단어가 넘는다. 길이가 다른 입력을 어떻게 같은 신경망에 넣을 것인가? 그리고 단순히 길이만 다른 게 아니다 — **순서가 의미를 결정한다.** "개가 사람을 물었다"와 "사람이 개를 물었다"는 단어 집합은 같지만 의미는 정반대다.
+
+이 토픽에서는 신경망에 "기억"과 "시간"이라는 새 차원을 추가한 RNN(Recurrent Neural Network), 그리고 그 RNN의 본질적 한계인 기울기 소실을 게이트 메커니즘으로 해결한 LSTM·GRU를 따라간다. 결국 마지막 절에서는 Transformer가 RNN을 한 번 밀어낸 뒤(2017), 다시 2024-2026년에 Mamba·RWKV로 RNN이 부활하는 흐름까지 살펴본다.
+
+특히 주목할 다리: **LSTM의 cell state 업데이트 $C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$는 [4주차 ResNet의 $H(x) = F(x) + x$](/week/4/resnet)와 같은 원리다.** 둘 다 "곱셈 chain을 덧셈 chain으로 바꿔 기울기를 살린다"는 공통 아이디어를 시간 축(LSTM)과 깊이 축(ResNet)에 적용한 것이다. 이 다리를 잡고 넘어가면 본질이 보인다.
+
+<Cite id="cs224n" />
+
+---
+
+## 시퀀스 데이터의 도전: MLP·CNN은 왜 부족한가
+
+### 문제: "오늘 점심에 친구와 영화를 보았다 — 길이가 다 다른 문장을 어떻게 처리할까?"
+
+자연어 문장 하나를 신경망에 넣는다고 하자. 어떤 문장은 단어 3개, 어떤 문장은 50개다. <Term id="sequence-data">시퀀스 데이터</Term>(순서가 의미를 갖고 길이가 가변적인 데이터 — 문장·음성·주가·뇌파 등)는 다음 두 가지 성질을 동시에 갖는다:
+
+1. **가변 길이**: 입력의 차원이 정해져 있지 않다.
+2. **문맥 의존성**: 같은 단어라도 주변 단어에 따라 의미가 바뀐다. 예를 들어 "은행에서 만나"의 "은행"은 강물의 뚝일 수도, 돈을 맡기는 곳일 수도 있다. 앞뒤 문맥("강", "돈을 찾으러")이 의미를 결정한다.
+
+100만 개 문장을 분석해야 하는 NLP 시스템에서, 이 두 성질을 동시에 다루지 못하면 시작도 못 한다.
+
+### 시도: "문장을 0으로 채워서 MLP에 넣자"
+
+가장 단순한 접근: 모든 문장을 가장 긴 문장 길이만큼 0으로 채워(padding) 고정 크기로 만든 뒤 [MLP](/week/2/nn-structure)에 넣는다.
+
+문장이 100단어, 임베딩 차원이 300이라면 입력 벡터 크기는 $100 \times 300 = 30{,}000$. 첫 은닉층 뉴런이 1000개라면 첫 층 가중치만 $30{,}000 \times 1000 = 3{,}000$만 개다. 이미 **파라미터 폭발**이 일어난다.
+
+### 한계: "위치 정보가 망가지고 일반화가 안 된다"
+
+더 큰 문제는 따로 있다. MLP는 입력의 각 위치마다 **다른 가중치**를 학습한다. "고양이"라는 단어가 1번 위치에 있을 때와 50번 위치에 있을 때 완전히 다른 뉴런이 반응한다. 즉, **"고양이"라는 단어 자체의 의미를 배우는 게 아니라 "1번 위치의 고양이"와 "50번 위치의 고양이"를 따로 배운다.** 데이터가 무한히 많지 않은 이상 일반화가 안 된다.
+
+[CNN](/week/3/cnn)이 이미지에서 [가중치 공유](/week/3/inductive-bias)로 이 문제를 풀었던 것을 떠올려 보자. 하지만 1D CNN은 "고정 크기 윈도우"만 본다 — 50 단어 멀리 떨어진 단어 사이의 관계는 윈도우가 거기까지 닿아야만 잡을 수 있다.
+
+### 해결: "시간 축으로 가중치를 공유하고, 이전 정보를 다음으로 넘기자"
+
+발상의 전환: **같은 작은 신경망을 시간 단계마다 재사용하면서, 이전 단계의 출력(=기억)을 다음 단계의 입력 일부로 넘긴다.** 이렇게 하면 (1) 길이가 달라도 같은 가중치 한 벌만 있으면 되고 (2) 단어의 의미를 위치와 무관하게 배우며 (3) 멀리 떨어진 단어 정보도 "기억"을 통해 도달할 수 있다.
+
+이 구조가 RNN(Recurrent Neural Network, 순환 신경망)이다.
+
+### 현재 트렌드
+
+가변 길이 + 순서 의존이 있는 모든 도메인 — NLP, 음성 인식, 시계열 예측, 단백질 시퀀스, 동영상의 시간 축, 로봇 제어, 강화학습의 trajectory — 가 시퀀스 처리 패러다임을 공유한다. 어떤 모델을 쓰든 출발점은 "이전 정보를 어떻게 다음으로 넘길 것인가"라는 같은 질문이다.
+
+---
+
+## Vanilla RNN: 시간 축으로 펼친 신경망
+
+### 문제: "이전 정보를 어떻게 현재로 가져올까?"
+
+매 시간 단계 $t$마다 입력 $x_t$가 들어온다. 그리고 우리는 $t-1$까지 본 정보의 요약을 어딘가에 들고 있어야 한다 — 그렇지 않으면 $x_t$만 보고 판단해야 하는데, "은행"이 강이냐 금융기관이냐는 앞 단어를 봐야 결정할 수 있다.
+
+### 시도: "은닉 상태 $h_t$를 매 단계 갱신하자"
+
+RNN은 <Term id="hidden-state">은닉 상태(hidden state)</Term>(시간 단계마다 유지하는 내부 메모리 벡터. "지금까지 본 모든 입력의 요약"이라고 생각하면 된다)를 도입한다.
+
+$$
+h_t = \tanh(W_{hh} h_{t-1} + W_{xh} x_t + b_h)
+$$
+
+수식을 풀어 읽으면: **새 은닉 상태 $h_t$ = (이전 상태 $h_{t-1}$에 가중치 $W_{hh}$를 곱한 것 + 현재 입력 $x_t$에 가중치 $W_{xh}$를 곱한 것 + 편향 $b_h$)에 tanh를 씌운 것.**
+
+여기서 tanh(쌍곡 탄젠트 — 입력을 [-1, 1] 범위로 부드럽게 압축하는 S자 함수. <Term id="sigmoid">시그모이드</Term>의 친척으로, 출력의 평균이 0이라 학습이 더 안정적이다)가 비선형성을 부여한다. 만약 활성화가 없다면 RNN은 그냥 큰 선형 변환의 반복이라 표현력이 바닥난다.
+
+출력이 필요한 단계에서는: $y_t = W_{hy} h_t$.
+
+핵심: $W_{hh}, W_{xh}, W_{hy}$는 **모든 시간 단계에서 같은 값**이다. 이것이 시간 축 가중치 공유다.
+
+![RNN 펼치기 — 좌측에 순환 화살표 있는 컴팩트 RNN, 우측에 시간 축으로 펼친 모습. h_0 → h_1 → h_2 → h_3, 각 단계에 x_t 입력과 y_t 출력. 모든 화살표에 같은 W 라벨로 가중치 공유 강조](/diagrams/week-5/rnn-lstm-1.png)
+
+### 한계: "BPTT — 시간 축의 역전파, 그리고 곱셈 chain의 부담"
+
+RNN을 학습시키려면 [2주차의 역전파](/week/2/backprop)를 시간 축으로 확장해야 한다. 이를 <Term id="bptt">BPTT(Backpropagation Through Time, "시간 축 역전파")</Term>(RNN을 시간 축으로 펼쳐 일반 역전파를 적용하는 방법. 같은 가중치가 모든 시간에 공유되므로 각 시간의 기울기를 합산)라 부른다.
+
+펼친 그림을 머릿속에 그려 보자: $T$개 시간 단계로 이루어진 시퀀스는 $T$층짜리 깊은 네트워크와 동등하다. <Term id="chain-rule">연쇄 법칙</Term>으로 시간 단계 $T$의 손실에 대한 $W_{hh}$의 기울기를 구하면:
+
+$$
+\frac{\partial L_T}{\partial W_{hh}} = \sum_{t=1}^{T} \frac{\partial L_T}{\partial h_T} \cdot \left( \prod_{k=t+1}^{T} \frac{\partial h_k}{\partial h_{k-1}} \right) \cdot \frac{\partial h_t}{\partial W_{hh}}
+$$
+
+핵심은 가운데 곱셈 항 $\prod \partial h_k / \partial h_{k-1}$이다. **시간 간격이 $T - t$만큼 멀어지면, 그만큼 많은 행렬을 곱해야 한다.** [4주차 ResNet의 깊이 곱셈 chain](/week/4/resnet)과 정확히 같은 형태가 시간 축에 다시 나타난 것이다.
+
+### 해결: 시퀀스 패턴(seq2one, seq2seq) 표준화
+
+Vanilla RNN은 짧은 시퀀스에서는 잘 작동한다. 실용 패턴은 보통 다음 세 가지로 분류된다:
+
+| 패턴 | 입력 | 출력 | 예시 |
+|------|------|------|------|
+| seq2one (시퀀스→1개) | 시퀀스 | 1개 값 | 감성 분류(문장 → 긍/부정) |
+| one2seq (1개→시퀀스) | 1개 값 | 시퀀스 | 이미지 캡셔닝(이미지 → 자동 문장 생성) |
+| seq2seq (시퀀스→시퀀스) | 시퀀스 | 시퀀스 | 번역, 음성 인식 |
+
+<Cite id="rumelhart1986" />
+<Cite id="cs224n" />
+
+### 현재 트렌드
+
+Vanilla RNN 자체는 2010년대 후반 이후 실무에서 거의 쓰이지 않는다. 그러나 "은닉 상태 한 벡터에 과거를 요약한다"는 핵심 아이디어는 LSTM, GRU, Mamba, 심지어 Transformer의 KV cache까지 모든 시퀀스 모델의 뼈대가 된다.
+
+---
+
+## 기울기 소실·폭발: BPTT의 본질적 한계
+
+### 문제: "50 단어 떨어진 정보를 학습할 수 있을까?"
+
+다음 문장을 보자: "**그**는 어렸을 때 시골 외갓집에서 여름방학을 보냈는데, 그 시절 매일 아침 ___에서 수영을 했다."
+
+빈칸에 들어갈 단어를 예측하려면 모델은 50 단어 앞의 "외갓집", "시골" 같은 단서까지 기억해야 한다. RNN의 은닉 상태가 이 정보를 50 단계 동안 보존할 수 있는가?
+
+### 시도: "BPTT chain rule을 그대로 적용한다"
+
+기울기를 구하기 위해 시간 단계를 거슬러 올라가는 곱셈 chain을 다시 보자.
+
+$$
+\frac{\partial h_T}{\partial h_l} = \prod_{t=l}^{T-1} \frac{\partial h_{t+1}}{\partial h_t}
+$$
+
+각 항은 $\frac{\partial h_{t+1}}{\partial h_t} = \text{diag}(\tanh'(\cdot)) \cdot W_{hh}$이다. 여기서 $\tanh'$의 최댓값은 1이고 보통은 그보다 훨씬 작다(0에 가까울수록 평탄).
+
+### 한계: "곱셈 chain은 본질적으로 위험하다"
+
+이 행렬을 50번 곱하는 상황을 단순화해서 생각해 보자. 만약 각 항이 평균적으로 크기 0.5라면:
+
+$$
+0.5^{50} \approx 8.9 \times 10^{-16}
+$$
+
+거의 0이다. **출력 쪽 기울기가 입력 쪽으로 도달할 때쯤이면 신호가 사라진다.** 이를 <Term id="vanishing-gradient">기울기 소실(vanishing gradient)</Term>이라 한다. 직관: 0.5를 50번 곱하면 거의 0 — 매 단계 정보가 절반씩 흐려지면 50번 만에 사실상 무(無)가 된다.
+
+반대로 각 항이 1.5라면 $1.5^{50} \approx 6.4 \times 10^8$ — 폭발한다. 가중치가 한 번에 너무 크게 업데이트되어 학습이 발산한다.
+
+직관적 비유: 100명이 한 줄로 서서 옆 사람에게 메시지를 전달하는데, 각 사람이 50%만 정확히 전달한다면 100번째 사람에 도달하는 메시지는 처음의 $0.5^{100} \approx 10^{-30}$ 만큼만 남는다 — 사실상 노이즈만 들리는 셈이다.
+
+![기울기 소실/폭발 직관 — x축 시간 단계(0~100), y축 기울기 크기(로그 스케일). 0.5^t 곡선은 빠르게 0으로 수렴, 1.5^t 곡선은 폭발. 빨간색 음영으로 "학습 불가 영역" 표시](/diagrams/week-5/rnn-lstm-2.png)
+
+Bengio, Simard, Frasconi (1994)는 이 문제가 "효율적 학습"과 "장기 정보 latching"의 본질적 trade-off임을 수학적으로 증명했다 — 즉, 우연히 나쁜 게 아니라 RNN 구조 자체의 구조적 한계라는 것이다.
+
+<Cite id="bengio1994" />
+
+### 해결: "두 가지 처방 — clipping과 구조 변경"
+
+**기울기 폭발**의 처방은 비교적 간단하다. Pascanu, Mikolov, Bengio (2013)는 **gradient clipping**(기울기의 norm — 벡터의 크기 — 이 임계값을 넘으면 임계값으로 잘라내는 기법)을 제안했다. 일종의 안전핀이다.
+
+$$
+g \leftarrow \begin{cases} g & \text{if } \|g\| \leq \theta \\ \theta \cdot g / \|g\| & \text{if } \|g\| > \theta \end{cases}
+$$
+
+오늘날 거의 모든 RNN/Transformer 학습에 표준으로 들어가는 한 줄이다.
+
+**기울기 소실**은 처방이 다르다. clipping으로는 안 된다(사라진 것은 키울 수 없다). **네트워크 구조 자체를 바꿔서 곱셈 chain을 우회해야 한다.** 그것이 LSTM의 출현 배경이다.
+
+<Cite id="pascanu2013" />
+
+### 현재 트렌드
+
+Gradient clipping은 LLM 시대에도 표준이다(GPT, LLaMA 등 대형 모델 학습 시 norm clipping이 흔히 1.0으로 설정된다). 소실 문제는 LSTM 이후 cell state·skip connection·attention 등 다양한 구조적 해결책으로 자리잡았다.
+
+---
+
+## LSTM: Cell State와 3개의 Gate
+
+### 문제: "곱셈 chain을 끊고 정보를 길게 보관할 방법은?"
+
+문제의 본질은 명확하다: 매 시간 단계마다 정보가 가중치 행렬과 활성화 미분의 곱셈을 거치며 흐려진다. 그러면 **곱셈을 거치지 않고 정보가 그대로 흘러갈 통로**를 만들어주면 어떨까?
+
+이것이 Hochreiter & Schmidhuber (1997)의 LSTM 아이디어다.
+
+### 시도: "두 개의 흐름 — Cell State와 Hidden State"
+
+LSTM은 시간 단계마다 두 가지 벡터를 갖고 다닌다:
+
+1. **<Term id="cell-state">Cell state $C_t$</Term>** — 장기 기억의 컨베이어 벨트. 정보가 거의 그대로 흘러가는 고속도로.
+2. **Hidden state $h_t$** — 현재 단계의 출력 (cell state를 가공한 결과).
+
+그리고 cell state에 정보를 어떻게 쓸지/지울지를 제어하는 <Term id="gate-mechanism">게이트 메커니즘</Term>(sigmoid로 0~1 값을 만든 뒤 다른 벡터와 element-wise 곱하여 정보 흐름을 선택적으로 통과시키는 구조)이 3개 있다.
+
+### 해결: 3개의 Gate와 Cell State 업데이트
+
+LSTM의 한 시간 단계 계산을 차례로 따라가 보자. $h_{t-1}$과 $x_t$를 가로로 이어붙인 벡터를 $[h_{t-1}, x_t]$로 표기한다.
+
+**Step 1. Forget gate** — "이전 cell state에서 무엇을 지울까?"
+
+$$
+f_t = \sigma(W_f \cdot [h_{t-1}, x_t] + b_f)
+$$
+
+$\sigma$는 sigmoid (입력을 0~1로 압축하는 S자 함수). $f_t$의 각 원소는 0(완전히 잊기)~1(완전히 기억) 사이의 값이다. 이름의 직관: **이전 cell state $C_{t-1}$을 통과시킬 비율**. 마치 부엌의 거름망이 입자 크기에 따라 통과시키는 것처럼, forget gate는 차원별로 따로 "이건 잊고, 저건 기억해"를 결정한다.
+
+**Step 2. Input gate** — "새 정보 중 무엇을 cell state에 쓸까?"
+
+$$
+i_t = \sigma(W_i \cdot [h_{t-1}, x_t] + b_i)
+$$
+$$
+\tilde{C}_t = \tanh(W_C \cdot [h_{t-1}, x_t] + b_C)
+$$
+
+$\tilde{C}_t$는 "새로 쓸 후보값", $i_t$는 그중 어느 부분을 실제로 쓸지 결정.
+
+**Step 3. Cell state 업데이트** — 핵심 한 줄
+
+$$
+\boxed{\,C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t\,}
+$$
+
+여기서 $\odot$는 element-wise 곱(원소별 곱 — 같은 위치의 원소끼리만 곱하는 연산. 행렬 곱과 다르다. 예를 들어 $[0.9, 0.1] \odot [10, 20] = [9, 2]$. 영문으로 Hadamard product라고도 한다)이다.
+
+이 수식이 LSTM의 심장이다. 풀어 읽으면: **새 cell state = (이전 cell state에서 forget gate가 살린 부분) + (새 후보에서 input gate가 통과시킨 부분).**
+
+핵심 관찰: 만약 어떤 시간 단계에서 forget gate $f_t \approx 1$이고 input gate $i_t \approx 0$이면, $C_t \approx C_{t-1}$ — **cell state가 그대로 다음 단계로 흘러간다.** 곱셈 chain의 행렬 변환을 거치지 않고 직통으로.
+
+> **핵심 다리: 이 식은 [4주차 ResNet의 $H(x) = F(x) + x$](/week/4/resnet)와 같은 원리다.** ResNet은 깊이 축에서 skip으로 항등 함수를 자명하게 만들었고, LSTM은 시간 축에서 cell state로 같은 일을 한다. 곱셈 chain을 덧셈 chain으로 바꾸면 기울기가 살아남는다는 통찰이 두 모델을 관통한다.
+
+**Step 4. Output gate** — "cell state 중 무엇을 hidden state로 내보낼까?"
+
+$$
+o_t = \sigma(W_o \cdot [h_{t-1}, x_t] + b_o)
+$$
+$$
+h_t = o_t \odot \tanh(C_t)
+$$
+
+cell state는 "장기 기억의 저장소", hidden state는 "이번 단계의 출력". 이 둘을 분리한 것이 LSTM의 핵심 디자인이다.
+
+![LSTM cell 내부 구조 — 상단에 cell state C_t를 가로지르는 굵은 가로선(컨베이어 벨트). forget gate(곱셈 노드, x), input gate + 후보(덧셈 노드, +), output gate가 cell state와 상호작용. h_{t-1}, x_t 입력, h_t, C_t 출력. Olah 스타일 도식](/diagrams/week-5/rnn-lstm-3.png)
+
+Christopher Olah의 유명한 비유를 빌리면, **cell state는 "공장의 컨베이어 벨트"**다. 부품(정보)이 한쪽 끝에서 들어와 다른 쪽 끝까지 거의 변형 없이 이동하고, 게이트는 그 위에 무엇을 더하고 무엇을 뺄지 결정하는 일꾼이다.
+
+<Cite id="hochreiter1997" />
+<Cite id="olah2015lstm" />
+
+### 한계: "파라미터 4배, 계산 4배"
+
+LSTM은 강력하지만 비싸다. Vanilla RNN의 가중치 행렬이 1개($W_{hh}$)였다면 LSTM은 4개($W_f, W_i, W_C, W_o$). 학습·추론 모두 약 4배 느리고 메모리도 더 든다.
+
+또 하나의 한계: **여전히 직렬이다.** 시간 단계 $t$의 계산은 $t-1$이 끝나야 시작된다. GPU 병렬화의 이점을 충분히 누리지 못한다. 이것이 훗날 [Transformer가 RNN을 밀어낸](/week/5/attention) 결정적 이유다.
+
+### 현재 트렌드
+
+LSTM은 1997년에 제안되었지만, 학계에서 자주 쓰이게 된 것은 2014년 무렵부터다(GPU 보급 + Sequence-to-Sequence 논문). 2014~2017년 동안 NLP·음성·번역의 사실상 표준이었고, 2017년 Transformer 등장 이후 점차 뒷자리로 밀려났다. 그러나 임베디드 환경, 작은 모델, 시계열 등에서는 여전히 현역이다.
+
+---
+
+## GRU: LSTM의 간소화
+
+### 문제: "LSTM은 강력하지만 무겁다. 더 단순할 수 없을까?"
+
+LSTM의 4 가중치 행렬 + 2개 상태(C, h)는 충분히 복잡하다. 비슷한 효과를 내면서 더 적은 부품으로 갈 길은 없을까?
+
+### 시도: "Cell state를 없애고, gate 2개로"
+
+Cho et al. (2014)는 기계 번역 논문에서 새 RNN 셀을 제안했다 — <Term id="gru">GRU(Gated Recurrent Unit)</Term>.
+
+GRU는 cell state를 없애고 hidden state 하나만 유지한다. Gate도 2개:
+
+**Reset gate $r_t$** — 이전 hidden state 중 얼마나 무시할지:
+
+$$
+r_t = \sigma(W_r \cdot [h_{t-1}, x_t])
+$$
+
+**Update gate $z_t$** — 새 정보로 얼마나 갱신할지:
+
+$$
+z_t = \sigma(W_z \cdot [h_{t-1}, x_t])
+$$
+
+**후보 hidden state**:
+
+$$
+\tilde{h}_t = \tanh(W \cdot [r_t \odot h_{t-1}, x_t])
+$$
+
+여기서 $r_t \odot h_{t-1}$은 reset gate가 일부 정보를 차단한 이전 상태다.
+
+**최종 hidden state 업데이트** — GRU의 심장:
+
+$$
+\boxed{\,h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t\,}
+$$
+
+읽으면: **새 hidden state = (1 - update gate)만큼 이전 상태 보존 + update gate만큼 새 후보로 교체.** 비율의 합이 항상 1이라는 점에 주목 — 일종의 가중 평균이다. LSTM은 forget과 input을 따로 결정해서 둘이 1로 묶이지 않지만, GRU는 "남길 비율 + 갱신할 비율 = 1"로 묶어서 단순화했다.
+
+극단을 보자. $z_t = 0$이면 $h_t = h_{t-1}$ — 그대로 흘려보냄. $z_t = 1$이면 $h_t = \tilde{h}_t$ — 완전히 새로 씀. LSTM의 forget+input gate를 하나로 묶은 셈이다.
+
+### 한계: "장기 의존성에서 LSTM에 약간 밀리는 경우도"
+
+GRU는 매우 긴 시퀀스(수백 단계 이상)에서 LSTM보다 약간 약하다는 보고가 있다. 다만 Chung et al. (2014)의 실증 비교에서는 둘이 거의 동등했고, 데이터셋·길이에 따라 결과가 갈린다.
+
+### 해결: "파라미터 25% 감소, 학습 속도 25% 향상"
+
+GRU의 가중치 행렬은 3개($W_r, W_z, W$) — LSTM의 4개보다 적다. 학습·추론이 빠르고 모바일·임베디드 환경에서 선호된다.
+
+| 항목 | RNN | LSTM | GRU |
+|------|-----|------|-----|
+| Cell state | X | O | X |
+| Gate 수 | 0 | 3 (forget, input, output) | 2 (reset, update) |
+| 가중치 행렬 수 | 1 | 4 | 3 |
+| 파라미터 (대략) | 1× | 4× | 3× |
+| 장기 의존성 | 약함 | 강함 | 강함 |
+| 학습 속도 | 빠름 | 느림 | 중간 |
+
+![RNN vs LSTM 기울기 흐름 비교 — 좌측 vanilla RNN: 시간 단계마다 곱셈 chain을 거치며 신호 색이 점점 옅어져 마지막엔 거의 흰색(소실). 우측 LSTM: cell state(상단 굵은 가로선)의 색이 끝까지 진하게 유지되고, 그 아래 hidden state는 cell state에서 뽑아낸 결과로 표시. 화살표 굵기로 기울기 강도 표현](/diagrams/week-5/rnn-lstm-4.png)
+
+### 현재 트렌드
+
+LSTM이 약간 더 안전한 기본값으로 통하지만, 성능 차이는 거의 없고 GRU가 더 가벼워서 실무 선택은 자주 GRU 쪽이다. 더 큰 흐름은 두 모델 모두 Transformer에 자리를 내준 것이다.
+
+<Cite id="cho2014gru" />
+
+---
+
+## 현재 트렌드 (2024-2026): RNN의 부활
+
+### 문제: "Transformer는 강하지만 메모리 $O(N^2)$ 절벽이 있다"
+
+[다음 토픽 Attention](/week/5/attention)과 [6주차 Transformer](/week/6/transformer)에서 자세히 다루지만, 미리 한 줄로 요약하면: Transformer의 self-attention은 시퀀스 길이 $N$에 대해 메모리·계산이 $O(N^2)$이다. 100K 토큰 컨텍스트에서 $10^{10}$ 규모 — 메모리 폭발.
+
+반면 RNN은 시간 단계마다 일정 크기의 hidden state만 유지하므로 메모리는 $O(1)$ (매 단계), 시간은 $O(N)$ — 길이에 선형. **확장성은 RNN의 압승.** 문제는 표현력과 학습 속도였다.
+
+### 시도: "Mamba — Selective State Space Model"
+
+Gu & Dao (2023)가 제안한 **Mamba**는 RNN을 현대적으로 재해석했다. 핵심 아이디어:
+
+1. **State Space Model (SSM, 상태 공간 모델)**: 제어공학에서 온 모델. 연속 시간 미분방정식 $h'(t) = A h(t) + B x(t)$를 이산화하면 RNN의 친척이 된다 — $h_t = \bar{A} h_{t-1} + \bar{B} x_t$. 활성화 함수가 없다는 점만 빼면 사실상 선형 RNN.
+2. **Selective(선택적)**: $A, B, C$ 행렬을 입력 $x_t$의 함수로 만듦. 즉 게이트처럼 입력에 따라 전이가 동적으로 변한다 — **LSTM의 게이트 정신을 SSM에 이식한 셈**.
+3. **Parallel scan(병렬 누적합)**: 학습은 prefix-sum 알고리즘(누적합을 분할정복으로 병렬 계산하는 방법)으로 GPU 병렬화. RNN의 직렬성 한계를 우회.
+
+결과: Transformer 대비 5배 빠른 추론, 1M 토큰까지 일정 메모리, Mamba-3B가 같은 크기 Transformer를 능가.
+
+### 시도 2: RWKV, Linear Attention
+
+같은 시기 다른 시도들:
+
+- **RWKV (Peng et al. 2023~)**: linear attention을 RNN 형태로 재기술. 학습은 Transformer처럼 병렬, 추론은 RNN처럼 일정 메모리. 2024년 RWKV-6, 2025년 RWKV-7이 일부 attention 모델 능가.
+- **Linear Attention** (Katharopoulos et al. 2020): softmax를 커널 함수로 근사하면 self-attention이 RNN으로 환원될 수 있음을 보임.
+- **Jamba, Zamba (2024)**: Mamba + Transformer 하이브리드. attention 층과 SSM 층을 섞어 둘의 장점을 결합.
+
+### 한계: "여전히 long-context 추론에서는 attention이 우위인 영역"
+
+RWKV-7도 28K 토큰 이후 passkey retrieval 정확도가 급락하는 것이 보고되었다. Mamba도 long-context QA에서 Transformer에 밀리는 경우가 있다. 일정 메모리의 대가는 "정보 압축"인데, 모든 정보를 잘 압축하는 것이 아직 풀리지 않은 문제다.
+
+### 해결과 현재 트렌드
+
+학계의 일반적 견해는 **하이브리드**다. attention의 정밀한 검색력 + RNN-like state의 효율성을 결합하는 방향. Jamba(AI21 Labs 2024), Striped Hyena, Samba 등이 이 흐름이다.
+
+흥미로운 관점: **LSTM의 cell state, ResNet의 skip connection, Mamba의 selective state — 셋 다 "정보를 곱셈 chain 없이 직접 흘려보내는 경로"라는 같은 아이디어**다. 깊이 축, 시간 축, 어디에 적용하든 같은 원리가 작동한다.
+
+<Cite id="gu2023mamba" />
+
+---
+
+## 정리: 다음 단계로
+
+이 토픽에서 배운 핵심을 다섯 줄로:
+
+1. **시퀀스 데이터의 도전** — 가변 길이 + 문맥 의존성 → MLP/CNN으로는 해결 불가능 → 시간 축 가중치 공유 + 은닉 상태가 답.
+2. **Vanilla RNN** — $h_t = \tanh(W_h h_{t-1} + W_x x_t + b)$. BPTT는 [2주차 역전파](/week/2/backprop)를 시간 축으로 펼친 것.
+3. **기울기 소실/폭발** — 곱셈 chain $\prod \partial h_{t+1}/\partial h_t$의 본질적 한계. clipping(폭발) + 구조 변경(소실).
+4. **LSTM** — Cell state $C_t = f_t \odot C_{t-1} + i_t \odot \tilde{C}_t$. 3개 gate. **곱셈 chain → 덧셈 chain**의 시간 버전. [4주차 ResNet](/week/4/resnet)과 동일 원리.
+5. **GRU** — 2개 gate로 간소화. $h_t = (1-z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t$. 비슷한 성능, 적은 파라미터.
+6. **2024-2026 트렌드** — Mamba/RWKV/Jamba가 RNN을 부활시킴. selective state + 병렬 학습.
+
+다음 단계:
+
+- **[Seq2Seq · Attention](/week/5/attention)** — RNN으로 만든 인코더-디코더의 **bottleneck 문제**(긴 문장을 하나의 고정 벡터로 압축하면 정보 손실)와 그 해결책 Attention. 본 토픽의 RNN이 다음 토픽에서 어떻게 한계에 부딪히고 어떻게 극복되는지가 자연스럽게 이어진다.
+- **[Transformer 구조](/week/6/transformer)** — Attention만으로 RNN을 완전히 대체. "RNN 시대"의 종료 선언.
+- **[ResNet · Residual Connection](/week/4/resnet)** — 다시 한 번 비교해 보자. LSTM cell state와 ResNet skip이 같은 수식 패턴을 시간/깊이에 적용한 형제다.
+
+마지막 한 줄: **RNN은 죽지 않았다.** 2024-2026의 Mamba 부활은 "곱셈 chain을 우회하는 직통 통로"라는 통찰이 시간 축 시퀀스 모델링의 영원한 화두임을 다시 보여준다.
+
+<Cite id="goodfellow2016" />
+<Cite id="cs224n" />

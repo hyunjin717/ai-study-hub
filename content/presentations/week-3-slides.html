@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 3: Vision AI 기초 — 이미지 데이터와 CNN</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+  :root {
+    --r-background-color: #0f172a;
+    --r-main-color: #e2e8f0;
+    --r-heading-color: #f8fafc;
+    --r-link-color: #60a5fa;
+    --accent: #818cf8;
+    --accent2: #34d399;
+    --accent3: #fbbf24;
+    --surface: rgba(30, 41, 59, 0.8);
+  }
+  .reveal { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 28px; }
+  .reveal h1 { font-size: 2.2em; color: var(--accent); font-weight: 800; }
+  .reveal h2 { font-size: 1.4em; color: var(--accent); font-weight: 700; margin-bottom: 0.4em; }
+  .reveal h3 { font-size: 1.05em; color: var(--accent2); font-weight: 600; }
+  .reveal table { margin: 0.4em auto; border-collapse: collapse; font-size: 0.72em; }
+  .reveal th { background: rgba(129, 140, 248, 0.2); padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal td { padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal .formula-box { background: var(--surface); border-left: 4px solid var(--accent); padding: 0.8em 1.2em; margin: 0.6em 0; border-radius: 0 8px 8px 0; text-align: center; font-size: 1.05em; }
+  .reveal .insight-box { background: rgba(52, 211, 153, 0.1); border-left: 4px solid var(--accent2); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-style: italic; font-size: 0.9em; }
+  .reveal .warning-box { background: rgba(251, 191, 36, 0.1); border-left: 4px solid var(--accent3); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-size: 0.9em; }
+  .reveal ul { text-align: left; margin-left: auto; margin-right: auto; max-width: 92%; }
+  .reveal ul li { margin: 0.35em 0; line-height: 1.5; font-size: 0.88em; }
+  .reveal .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; align-items: start; margin-top: 0.4em; }
+  .reveal .two-col > div { background: var(--surface); border-radius: 8px; padding: 0.9em 1em; }
+  .reveal .two-col h3 { margin-top: 0; font-size: 1em; }
+  .reveal .two-col ul { font-size: 0.82em; max-width: 100%; }
+  .reveal .two-col ul li { margin: 0.3em 0; }
+  .reveal .slide-img { display: block; margin: 0.4em auto; max-height: 45vh; max-width: 85%; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+  .reveal .group-divider { background: linear-gradient(135deg, rgba(129, 140, 248, 0.18), rgba(52, 211, 153, 0.12)); border-radius: 14px; padding: 1.5em 2em; }
+  .reveal .group-divider .group-num { font-size: 0.7em; letter-spacing: 0.2em; color: var(--accent2); }
+  .reveal .tag { display: inline-block; background: rgba(129, 140, 248, 0.25); color: var(--accent); padding: 0.1em 0.55em; border-radius: 4px; font-size: 0.75em; margin: 0 0.15em; }
+  .reveal section { text-align: left; }
+  .reveal .center { text-align: center; }
+  .reveal small { font-size: 0.7em; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ===== Opening ===== -->
+<section class="center">
+  <h1>Week 3</h1>
+  <h2 style="color: var(--accent2); margin-top: 0.3em;">Vision AI 기초 — 이미지 데이터와 CNN</h2>
+  <p style="margin-top: 1.6em; font-size: 0.88em; color: #cbd5e1;">
+    왜 이미지에는 MLP가 아니라 CNN을 쓰는가?
+  </p>
+  <p style="font-size: 0.75em; color: #94a3b8; margin-top: 2em;">
+    <span class="tag">이미지 데이터</span>
+    <span class="tag">CNN</span>
+    <span class="tag">Inductive Bias</span>
+    <span class="tag">아키텍처 진화</span>
+  </p>
+  <aside class="notes">
+    2주차에서 배운 신경망 구조·역전파·과적합 방지를 기반으로, 오늘은 이 신경망을 '이미지'라는 특수 데이터에 적용할 때의 문제와 해결책을 다룹니다. 결론: MLP로는 파라미터 폭발 + 공간 정보 손실이라 안 되고, CNN이 이 둘을 구조적으로 해결합니다.
+  </aside>
+</section>
+
+<!-- ===== Group 1 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 1</div>
+  <h2 style="margin-top: 0.2em;">이미지 데이터와 MLP의 한계</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">왜 MLP로는 이미지를 제대로 다룰 수 없는가</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">텐서</span>
+    <span class="tag">파라미터 폭발</span>
+    <span class="tag">공간 정보 손실</span>
+  </p>
+</section>
+
+<!-- ===== Slide 1-1: 이미지는 텐서다 ===== -->
+<section>
+  <h2>이미지는 텐서다, 그런데 MLP에 넣으면 파라미터가 터진다</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>이미지 = 픽셀의 숫자 배열. 흑백 (H,W), 컬러 (H,W,3)</li>
+        <li>프레임워크별 축 순서: PyTorch (N,C,H,W) vs TensorFlow (N,H,W,C)</li>
+        <li>MLP 입력은 1D 벡터 → Flatten 필요</li>
+        <li>MNIST 784차원, ImageNet 150,528차원</li>
+      </ul>
+      <div class="formula-box">
+        첫 은닉층 1,000개 뉴런<br>
+        = 150,528 × 1,000 ≈ <strong>1.5억 파라미터</strong>
+      </div>
+    </div>
+    <div>
+      <img src="/diagrams/week-3/image-data-2.png" class="slide-img" alt="파라미터 폭발">
+    </div>
+  </div>
+  <div class="warning-box">
+    4바이트 × 1.5억 = 첫 층만 600MB. 기울기·옵티마이저 상태까지 더하면 2~3 GB. 안정 학습엔 수천만 장 레이블 필요 — 현실적으로 불가능.
+  </div>
+  <aside class="notes">
+    PyTorch/TF 축 순서 다름을 강조. ImageNet 크기로 계산하면 첫 층만 1.5억 파라미터. 이게 왜 심각한지 메모리와 데이터 요구량으로 풀어 설명.
+  </aside>
+</section>
+
+<!-- ===== Slide 1-2: 공간 정보 손실 ===== -->
+<section>
+  <h2>공간 정보 손실: 고양이를 몇 픽셀만 옮겨도 완전히 다른 입력</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>인접 픽셀은 의미 있는 단위 (윤곽선·텍스처·부위)</li>
+        <li>Flatten 하면 위아래 이웃 픽셀 사이에 '한 줄 너비' 거리 생성 → 공간 관계 파괴</li>
+        <li>고양이를 3픽셀 옮기면 1D 벡터 완전히 달라짐</li>
+        <li>사람에겐 같은 고양이, MLP에겐 새 입력</li>
+      </ul>
+      <div class="insight-box">
+        해결 조건: <strong>파라미터 공유 + 지역적 연결 + 2D 구조 보존</strong> → 이 세 가지를 구조에 녹인 게 CNN.
+      </div>
+    </div>
+    <div>
+      <img src="/diagrams/week-3/image-data-3.png" class="slide-img" alt="공간 정보 손실">
+    </div>
+  </div>
+  <aside class="notes">
+    Flatten이 공간 관계를 파괴하는 예시를 구체적 숫자로 설명: 28×28에서 1행 마지막 → 2행 첫 픽셀이 원래 이웃인데 1D에선 28칸 떨어짐. 실무에선 위치별로 따로 학습해야 하므로 비현실적.
+  </aside>
+</section>
+
+<!-- ===== Group 2 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 2</div>
+  <h2 style="margin-top: 0.2em;">CNN의 작동 원리</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">합성곱 · 풀링 · 계층적 특성 학습</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">Convolution</span>
+    <span class="tag">LeNet-5</span>
+    <span class="tag">87,000× 파라미터 절감</span>
+  </p>
+</section>
+
+<!-- ===== Slide 2-1: 합성곱 ===== -->
+<section>
+  <h2>합성곱: 작은 필터를 슬라이딩하며 패턴을 학습한다</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>필터(3×3, 5×5)를 이미지 위에서 슬라이딩 → 요소별 곱의 합 = 특성 맵 한 값</li>
+        <li>수직 엣지 필터: 왼쪽 열 -1, 오른쪽 열 +1 → 밝기 급변 위치에서 큰 값</li>
+        <li><strong>돌파구</strong>: 필터 값을 고정하지 않고 역전파로 학습</li>
+        <li>한 층에 64~256개 필터 병렬 → 여러 패턴 동시 탐지</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-3/cnn-1.png" class="slide-img" alt="합성곱 연산">
+    </div>
+  </div>
+  <div class="insight-box">
+    전통 CV는 필터를 사람이 설계 → "고양이 필터"는 불가능. CNN은 데이터+역전파로 필터 값을 자동 학습 → 가장자리·텍스처·눈·귀까지 스스로 수렴.
+  </div>
+  <aside class="notes">
+    수직 엣지 필터의 수치 예: 왼쪽이 10, 오른쪽이 200인 영역 → 출력 570(큰 양수). 균일 영역 → 0. 1970년대 전통 CV와의 차이는 '필터를 사람이 만들었나 모델이 배웠나'.
+  </aside>
+</section>
+
+<!-- ===== Slide 2-2: LeNet-5 ===== -->
+<section>
+  <h2>LeNet-5: 공간은 줄고 특성 종류는 늘어난다</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>레시피: <strong>Conv → ReLU → Pool</strong> 반복 → Flatten → FC</li>
+        <li>LeNet-5: 32 → 14 → 5 (공간↓), 1 → 6 → 16 (채널↑)</li>
+        <li>얕은 층: 가장자리, 중간: 텍스처, 깊은 층: 눈·바퀴 — 자동 학습</li>
+        <li>수용 영역 트릭: 3×3 × 3층 = 7×7 시야 + 27 파라미터 (7×7 단층은 49)</li>
+      </ul>
+      <div class="formula-box">
+        출력 크기 = (W − F + 2P) / S + 1
+      </div>
+    </div>
+    <div>
+      <img src="/diagrams/week-3/cnn-4.png" class="slide-img" alt="LeNet-5 구조">
+    </div>
+  </div>
+  <aside class="notes">
+    '공간 크기는 줄이고 특성 종류는 늘린다'는 CNN의 기본 전략. 각 층이 서로 다른 추상화 수준을 자동으로 학습하는 게 가장 놀라운 성질 — 어린아이가 가장자리 중요성을 스스로 깨닫는 것과 비슷. 3×3이 현대 표준이 된 이유는 파라미터 절감 + ReLU 3번.
+  </aside>
+</section>
+
+<!-- ===== Slide 2-3: CNN vs MLP ===== -->
+<section>
+  <h2>CNN vs MLP: 같은 이미지를 87,000배 적은 파라미터로</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color: var(--accent3);">MLP 첫 층</h3>
+      <ul>
+        <li>224×224×3 → Flatten → 150,528차원</li>
+        <li>뉴런 1,000개 완전 연결</li>
+        <li><strong>150,528,000 파라미터 (1.5억)</strong></li>
+        <li>위치 바뀌면 새로 학습 — 공간 일반화 불가</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color: var(--accent2);">CNN 첫 층</h3>
+      <ul>
+        <li>같은 입력 유지, 3×3 필터 64개</li>
+        <li>3 × 3 × 3 × 64 = <strong>1,728 파라미터</strong></li>
+        <li>MLP 대비 <strong>약 87,000배 절감</strong></li>
+        <li>같은 필터가 전체 스캔 → 공간 일반화 자동</li>
+      </ul>
+    </div>
+  </div>
+  <div class="formula-box">
+    CNN 파라미터 = F × F × C<sub>in</sub> × C<sub>out</sub>
+  </div>
+  <div class="insight-box">
+    비결: ① 가중치 공유 ② 지역적 연결 ③ 위치 불변성 — 이 세 가지가 CNN의 <strong>Inductive Bias</strong>.
+  </div>
+  <aside class="notes">
+    이 숫자 비교를 강하게 전달. 27개 가중치가 전체 위치를 담당하고, 각 뉴런은 27개 픽셀만 봄. 같은 필터가 전체 스캔하니 위치 상관없이 같은 패턴을 인식.
+  </aside>
+</section>
+
+<!-- ===== Group 3 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 3</div>
+  <h2 style="margin-top: 0.2em;">Inductive Bias: CNN이 왜 잘 되는가</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">이미지의 본질적 성질과 구조의 일치</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">No Free Lunch</span>
+    <span class="tag">지역성</span>
+    <span class="tag">가중치 공유</span>
+    <span class="tag">이동 불변성</span>
+  </p>
+</section>
+
+<!-- ===== Slide 3-1: CNN의 3대 Inductive Bias ===== -->
+<section>
+  <h2>CNN의 3대 Inductive Bias</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>No Free Lunch</strong>: 만능 모델은 수학적으로 없다 → 모델은 데이터 보기 전부터 어떤 가정을 내장해야 한다</li>
+        <li><strong>① 지역성</strong>: 3×3 필터가 9픽셀만 본다 = '가까운 것끼리 관련 있다'는 이미지 본질을 구조에 반영</li>
+        <li><strong>② 가중치 공유</strong>: 같은 필터가 전체 스캔 = '같은 패턴이 어디든 나타난다'는 가정</li>
+        <li><strong>③ 이동 등변성/불변성</strong>: Conv(등변성) + Pool(불변성) = 위치 불변 인식</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-3/inductive-bias-1.png" class="slide-img" alt="지역성">
+    </div>
+  </div>
+  <div class="formula-box">
+    f(shift(x)) = shift(f(x))   <small>— 합성곱의 평행 이동 등변성</small>
+  </div>
+  <aside class="notes">
+    비유: '시험 범위 아는 학생'. 단 범위를 잘못 짚으면 역효과 — 주가 예측에 CNN 쓰면 '가까운 시점이 더 관련' 가정이 오히려 방해. 등변성: 돋보기로 종이 보는데 종이 밀면 내용도 따라 움직임. 불변성: 답안지에 '고양이 있다/없다'만 적기.
+  </aside>
+</section>
+
+<!-- ===== Slide 3-2: MLP vs CNN vs Transformer ===== -->
+<section>
+  <h2>가정의 강도와 데이터 양의 트레이드오프</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color: var(--accent2);">강한 가정 = 적은 데이터에 유리</h3>
+      <ul>
+        <li><strong>CNN</strong>: 지역성 + 공유 + 이동 불변성 → 수만 장 충분</li>
+        <li>"시험 범위 아는 학생" — 핵심만 집중 공부</li>
+        <li>단점: 먼 거리 관계 약함, 도메인 불일치 시 역효과</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color: var(--accent3);">약한 가정 = 많은 데이터가 필요</h3>
+      <ul>
+        <li><strong>Transformer (ViT)</strong>: 순서 무관 + Position Embedding → 수백만 장 필요</li>
+        <li>"교과서 통독한 학생" — 어떤 문제에도 대응</li>
+        <li>최근: ConvNeXt·Hybrid ViT가 경계 허물기</li>
+      </ul>
+    </div>
+  </div>
+  <div class="insight-box">
+    <strong>원칙</strong>: "CNN이냐 Transformer냐"의 이분법보다, <strong>내 문제와 데이터 양에 맞는 Inductive Bias를 고르는 능력</strong>이 핵심.
+  </div>
+  <aside class="notes">
+    JFT-300M 수준(3억 장)이면 ViT가 CNN 추월, ImageNet(130만 장) 수준이면 CNN이 유리. 실무 가이드: 수만~수십만 장이면 CNN/ConvNeXt, 수백만 장 이상이면 Transformer.
+  </aside>
+</section>
+
+<!-- ===== Group 4 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 4</div>
+  <h2 style="margin-top: 0.2em;">CNN 아키텍처 진화</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">LeNet (1998) → GoogLeNet (2014)</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">ImageNet ILSVRC</span>
+    <span class="tag">AlexNet</span>
+    <span class="tag">VGG</span>
+    <span class="tag">Inception</span>
+  </p>
+</section>
+
+<!-- ===== Slide 4-1: ImageNet + LeNet + AlexNet ===== -->
+<section>
+  <h2>ILSVRC 진화: LeNet(1998) → AlexNet(2012)이 10%+ 격차로 우승</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>ImageNet</strong>: 1,400만 장 × 1,000 카테고리. Top-5 에러율 경쟁</li>
+        <li>2011 전통CV 25.8% → 2015 ResNet <strong>3.57%</strong> (인간 수준 ~5% 돌파)</li>
+        <li><strong>LeNet-5 (1998)</strong>: Conv+Pool+FC+역전파 최초 실용화. 한계: 32×32 흑백, Sigmoid 기울기 소실</li>
+        <li><strong>AlexNet (2012)</strong>: Top-5 15.3%, 2위와 10%+ 격차 → 딥러닝 빅뱅</li>
+      </ul>
+      <div class="insight-box">
+        AlexNet의 세 혁신:<br>
+        ① <strong>ReLU</strong> — 기울기 소실 해결 ② <strong>Dropout</strong> — 과적합 방지 ③ <strong>GPU 2개 병렬</strong> — 대규모 학습
+      </div>
+    </div>
+    <div>
+      <img src="/diagrams/week-3/cnn-architectures-1.png" class="slide-img" alt="ImageNet 진화">
+    </div>
+  </div>
+  <aside class="notes">
+    Yann LeCun이 AlexNet을 '컴퓨터 비전 역사의 명확한 전환점'이라 평가. Sigmoid 미분 최대 0.25 × 10층 = 거의 0 vs ReLU는 양수 영역 미분 1로 깊이 무관. 2주차 기울기 소실 복습.
+  </aside>
+</section>
+
+<!-- ===== Slide 4-2: VGG vs GoogLeNet ===== -->
+<section>
+  <h2>VGG(2014) vs GoogLeNet(2014): 깊이 vs 효율성</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color: var(--accent3);">VGGNet (Oxford)</h3>
+      <ul>
+        <li>3×3 필터만 사용, 16~19층 깊이</li>
+        <li>3×3 × 3층 = 7×7 + 파라미터 45% 절감</li>
+        <li>Top-5 <strong>7.3%</strong>, 파라미터 1.38억</li>
+        <li>철학: "깊이가 답이다"</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color: var(--accent2);">GoogLeNet / Inception (Google)</h3>
+      <ul>
+        <li>Inception 모듈: 1×1, 3×3, 5×5, Pool 병렬</li>
+        <li>1×1 Bottleneck → 계산량 1/4</li>
+        <li>Top-5 <strong>6.7%</strong>, 파라미터 <strong>500만</strong></li>
+        <li>철학: "구조를 똑똑하게 설계하자"</li>
+      </ul>
+    </div>
+  </div>
+  <div class="warning-box">
+    <strong>남은 문제 (Degradation Problem)</strong>: 층을 더 깊이 쌓으면 오히려 학습이 안 되는 현상. 과적합이 아니라 최적화 실패 → 4주차 ResNet의 Residual Connection이 이 벽을 뚫는다.
+  </div>
+  <aside class="notes">
+    VGG는 파라미터 1.38억(대부분 FC), GoogLeNet은 500만으로 VGG의 1/27. 교훈: 무작정 깊이보다 구조적 제약 설계가 핵심. 1×1 Conv는 공간 정보 보존한 채 채널만 재조합 — Network-in-Network(2013) → Inception → ResNet → MobileNet까지 이어지는 핵심 트릭.
+  </aside>
+</section>
+
+<!-- ===== Closing / Wrap-up ===== -->
+<section>
+  <h2 class="center">3주차 정리</h2>
+  <ul>
+    <li><strong>이미지 + MLP의 한계</strong>: 파라미터 1.5억 폭발 + Flatten으로 공간 정보 손실</li>
+    <li><strong>CNN의 해결</strong>: 합성곱 + ReLU + 풀링 + 계층적 학습 → 87,000× 파라미터 절감</li>
+    <li><strong>Inductive Bias</strong>: 지역성 + 가중치 공유 + 이동 불변성 = 이미지 본질과 일치</li>
+    <li><strong>아키텍처 진화</strong>: AlexNet(ReLU·Dropout·GPU) → VGG(3×3 깊이) → GoogLeNet(1×1 Bottleneck)</li>
+  </ul>
+  <div class="insight-box">
+    <strong>남은 질문</strong>: 층을 무한히 깊이 쌓을 수 있는가? <br>
+    → 4주차 <strong>ResNet의 Residual Connection</strong>이 답. 입력을 출력에 더하는 지름길 하나로 152층 학습 가능.
+  </div>
+  <p style="font-size: 0.75em; color: #94a3b8; margin-top: 1.5em; text-align: center;">
+    핵심 키워드:
+    <span class="tag">합성곱</span>
+    <span class="tag">Inductive Bias</span>
+    <span class="tag">수용 영역</span>
+  </p>
+  <aside class="notes">
+    핵심 서사: 왜 MLP 안 되나(파라미터·공간) → CNN 어떻게 푸나(합성곱·공유) → 왜 작동하나(Inductive Bias) → 역사적으로 어떻게 진화했나(LeNet→GoogLeNet). 4주차는 Residual Connection으로 Degradation Problem을 푸는 것에서 시작.
+  </aside>
+</section>
+
+<!-- ===== Next Week Bridge ===== -->
+<section class="center">
+  <h2 style="color: var(--accent2);">Next Week → Week 4</h2>
+  <p style="font-size: 0.88em; margin-top: 1em;">Vision AI 심화</p>
+  <ul style="display: inline-block; text-align: left; margin-top: 1em;">
+    <li><strong>ResNet</strong> — Residual Connection으로 152층 돌파</li>
+    <li><strong>Transfer Learning</strong> — 사전학습 모델 재활용</li>
+    <li><strong>Data Augmentation</strong> — 적은 데이터 효과적 확장</li>
+  </ul>
+  <div class="insight-box" style="margin-top: 1.5em; text-align: left;">
+    오늘의 마지막 질문 '층을 더 깊게 쌓으면 왜 오히려 학습이 안 되는가'가 4주차의 출발점입니다. 단순한 덧셈 하나(x + F(x))가 딥러닝을 한 번 더 혁신합니다.
+  </div>
+  <aside class="notes">
+    4주차 첫 토픽으로 자연스럽게 연결. 실전 Vision 파이프라인(Transfer Learning + Augmentation) 완성.
+  </aside>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    controls: true,
+    progress: true,
+    history: true,
+    center: false,
+    transition: 'slide',
+    plugins: [ RevealNotes, RevealMarkdown, RevealMath.KaTeX ],
+  });
+</script>
+</body>
+</html>

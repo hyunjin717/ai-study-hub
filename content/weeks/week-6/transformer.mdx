@@ -1,0 +1,500 @@
+
+## 이 토픽을 공부하는 이유
+
+[5주차 attention](/week/5/attention)에서 우리는 한 가지 질문에 답을 얻었다 — "디코더는 매 시점마다 어디를 봐야 하는가?" Bahdanau가 제안한 답은 **soft alignment** — 모든 위치에 가중치를 분배하는 학습 가능한 정렬이었다. Luong이 단순화하고 Vaswani가 일반화하면서, attention은 **Query, Key, Value**의 삼각구조로 정리되었다. 그러나 한 가지 묘한 점이 남아 있었다 — **인코더는 여전히 LSTM**이었다. attention 위에 attention을 더 얹어도 인코더 안쪽은 시간 축으로 직렬 처리해야 했다.
+
+이 토픽에서 다루는 질문은 단순하다 — **"RNN을 통째로 빼면 어떻게 될까?"** 2017년 6월, Vaswani 팀(Google Brain + Google Research)이 NeurIPS에 제출한 논문 "Attention Is All You Need"가 그 답을 가져왔다. RNN을 빼고 attention만 남긴 새 아키텍처 — **<Term id="transformer">Transformer</Term>(트랜스포머 — Self-Attention 기반의 시퀀스 모델로, RNN 없이 병렬 처리가 가능한 NLP의 표준 아키텍처)** — 가 등장했다. 8년이 지난 2026년 현재, 우리가 쓰는 GPT-4, Claude, Gemini, Llama, Mistral — 거의 모든 거대 언어 모델이 이 한 논문의 직계 후손이다.
+
+이 토픽에서 우리는 그 한 논문을 처음부터 끝까지 따라간다. RNN의 진짜 병목이 무엇이었는지(정보 압축이 아니라 **병렬화 불가**), self-attention이 어떻게 같은 시퀀스 안에서 Q/K/V를 모두 뽑아내는지, multi-head가 왜 한 head 여럿보다 강한지, 순서 정보가 사라지는 문제를 positional encoding이 어떻게 푸는지, 그리고 인코더-디코더 스택이 어떻게 조립되는지. 마지막으로 2024-2026 현재 — 골격은 8년째 그대로지만 디테일은 어떻게 진화했는지(RoPE, GQA, RMSNorm, SwiGLU)를 본다.
+
+<Cite id="attention2017" />
+<Cite id="cs224n" />
+
+---
+
+## RNN의 진짜 병목 — 시간 축 직렬 처리
+
+### 문제: "왜 LSTM은 GPU의 병렬 능력을 못 살렸을까?"
+
+[5주차 attention](/week/5/attention)에서 본 Bahdanau, Luong attention은 **번역 품질**을 크게 끌어올렸다. 30+ 단어 문장에서 BLEU 급락이 멈추고, 학습된 정렬이 사람이 매긴 정렬과 일치했다. 그런데 한 가지 측면에서는 여전히 답답했다 — **학습 속도**.
+
+Sutskever 팀의 Seq2Seq(2014)는 4층 LSTM, 1억 6천만 파라미터로 WMT'14 영-불 번역을 학습하는 데 **8개 GPU로 10일**이 걸렸다. Bahdanau의 RNNsearch(2015)도 비슷한 규모였다. 당시 GPU(Nvidia K80, P100)의 진짜 강점은 — 수천 개의 코어가 행렬 곱을 동시에 처리하는 **병렬 처리**였는데, RNN은 이 강점을 살리지 못했다.
+
+왜 그런가? <Term id="rnn">RNN</Term>의 정의를 다시 떠올려보자. 시점 $t$의 hidden state $h_t$를 계산하려면 $t-1$의 $h_{t-1}$이 먼저 필요하다.
+
+$$
+h_t = f(h_{t-1}, x_t)
+$$
+
+수식 의미: **$h_t$는 $h_{t-1}$ 없이는 절대로 계산 안 된다.** 100단어 문장이면 100단계를 순서대로 밟아야 한다. GPU에 코어가 5,120개 있어도 한 번에 한 단계씩만 진행된다. 슈퍼마켓에서 5,120개 계산대가 있어도 손님이 한 줄로 서야 한다면 무용지물인 것과 같다.
+
+### 시도: "GRU/LSTM 셀을 더 빠르게 만들자"
+
+2014-2016년 사이에는 다양한 시도가 있었다. **<Term id="gru">GRU</Term>**는 LSTM의 게이트 4개를 2개로 줄여 셀 자체를 가볍게 했다. **Quasi-RNN**(QRNN, 2016)은 게이트 일부를 합성곱으로 바꿔 부분적으로 병렬화했다. **SRU**(Simple Recurrent Unit, 2017)는 hidden state 의존을 최소화해 시간 축 병렬성을 일부 확보했다.
+
+이 모든 노력이 **한 셀의 계산 속도**는 빠르게 했지만, **시간 축 직렬 처리라는 본질적 제약**은 그대로 남았다.
+
+### 한계: "셀을 빠르게 해도 시퀀스 길이만큼 단계가 필요하다"
+
+수치로 비교해보자. 100단어 문장을 LSTM(hidden 1024)으로 처리한다고 하자.
+
+| 부분 | 연산 | 직렬화 정도 |
+|------|------|------------|
+| 한 LSTM 셀 내부 | 4개 게이트 행렬 곱 (1024×1024) | 완전 병렬 (GPU 친화적) |
+| 시퀀스 전체 | 100단계 × 한 셀 | **완전 직렬** (이전 단계 끝나야 다음) |
+
+GPU가 5,120개 코어로 한 셀을 0.1ms에 처리해도, 100단계는 10ms가 걸린다. 그동안 5,120개 중 대부분은 놀고 있다. 이론적 한계가 명확하다 — **시퀀스 길이 $n$에 대해 시간 복잡도 $O(n)$의 직렬 단계는 줄일 방법이 없다.**
+
+### 해결의 실마리: "각 위치가 다른 모든 위치와 직접 연결되면?"
+
+이 직렬 제약을 어떻게 풀까? 한 가지 발상이 있다 — **위치 사이의 연결을 "이전 위치의 hidden state에 의존"이 아니라 "모든 위치 간 직접 연결"**로 바꾸는 것이다.
+
+문장 "나는 너를 사랑한다"를 처리할 때, "사랑한다"가 자기 의미를 정하려면 "나는"과 "너를"을 봐야 한다. RNN 방식으로는 "나는→너를→사랑한다"의 순서로 정보를 흘려보낸다. 그런데 만약 "사랑한다"가 직접 "나는"과 "너를"을 동시에 본다면? **세 단어를 동시에 처리할 수 있다 — 100단어든 1000단어든 한 행렬 곱으로 끝.**
+
+이 발상이 **self-attention**이다. 그리고 5주차 attention의 Q/K/V 일반화가 정확히 이 도구를 제공한다 — Query, Key, Value가 모두 같은 시퀀스에서 나오면 된다.
+
+### 현재 트렌드
+
+2024년 이후로도 RNN의 직렬 제약을 푸는 연구는 계속된다. **<Term id="mamba">Mamba</Term>**(Gu & Dao 2023)는 selective State Space Model로 RNN 같은 일정 메모리를 유지하면서도 학습 시 병렬 scan을 쓴다. 그러나 적어도 2026년 현재 메인스트림은 여전히 attention이다 — 구조의 단순함과 GPU 행렬 곱과의 친화성이 압도적이다.
+
+<Cite id="attention2017" />
+
+---
+
+## Self-Attention — 한 시퀀스 안에서 Q, K, V를 뽑다
+
+### 문제: "5주차의 attention은 인코더-디코더 사이였는데, 같은 시퀀스 안에서도 쓸 수 있을까?"
+
+5주차에서 본 Bahdanau/Luong attention은 항상 **두 시퀀스 사이의 관계**를 다뤘다 — 디코더가 인코더의 어디를 볼지. 영어 입력과 한국어 출력 사이의 정렬을 학습했다. Q는 디코더, K/V는 인코더에서 왔다.
+
+그런데 단어 사이의 관계는 **같은 문장 안에서도** 중요하다. 영어 "The animal didn't cross the street because it was too tired."에서 "it"이 가리키는 것은 "animal"인가 "street"인가? 답은 "animal"이지만, 이를 알려면 "it"이 같은 문장의 다른 단어들과 어떻게 관련되는지를 봐야 한다. 이런 문장 내부 관계를 어떻게 처리할까?
+
+### 시도: "같은 시퀀스에서 Q, K, V를 다 뽑자"
+
+5주차에서 정리한 Q/K/V 일반 형태를 다시 보자.
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V
+$$
+
+이 공식은 Q와 K, V의 **출처**를 정하지 않는다. Bahdanau attention은 Q를 디코더에서, K/V를 인코더에서 가져왔다. 만약 **Q, K, V를 모두 같은 시퀀스에서** 가져오면 어떻게 될까?
+
+입력 시퀀스 $X \in \mathbb{R}^{n \times d_{model}}$($n$개 토큰, 각각 $d_{model}$ 차원 임베딩)이 있다. 세 개의 학습 가능한 행렬 $W^Q, W^K, W^V \in \mathbb{R}^{d_{model} \times d_k}$를 통해 Q, K, V를 만든다.
+
+$$
+Q = X W^Q, \quad K = X W^K, \quad V = X W^V
+$$
+
+수식 의미: 같은 입력 $X$에 세 개의 다른 선형 변환을 적용해서 **세 가지 역할의 표현**을 만든다. 같은 단어가 누가 보느냐에 따라 다르게 보이는 셈이다 — Query 입장에서는 "내가 찾는 게 뭐야", Key 입장에서는 "나는 무엇을 광고할까", Value 입장에서는 "내가 실제로 담고 있는 정보".
+
+이를 attention 공식에 넣으면 — 이것이 **<Term id="self-attention">Self-Attention</Term>(셀프 어텐션 — 같은 시퀀스 내의 모든 위치 간 관계를 계산하는 attention. Query, Key, Value가 모두 자기 자신에서 나옴)** 이다.
+
+### 한계: "구체적으로 무엇이 일어나나?"
+
+수식만으로는 감이 안 잡힌다. 한 단계씩 풀어보자. 문장 "Thinking Machines"를 self-attention에 넣는다고 하자(Jay Alammar의 유명한 예시).
+
+1. **임베딩**: "Thinking" → $x_1 \in \mathbb{R}^{d_{model}}$, "Machines" → $x_2 \in \mathbb{R}^{d_{model}}$.
+2. **Q, K, V 만들기**: 각 $x_i$를 세 행렬에 통과시켜 $q_i, k_i, v_i$ 생성.
+3. **점수 계산**: 각 토큰이 모든 토큰과의 점수 — $\text{score}(i, j) = q_i \cdot k_j$. 2개 토큰이면 $2 \times 2 = 4$개 점수.
+4. **스케일**: $\sqrt{d_k}$로 나눔. softmax 포화 방지.
+5. **softmax**: 각 행을 확률 분포로 정규화.
+6. **가중합**: 각 토큰의 출력 = 확률 × Value의 가중합.
+
+행렬로 정리하면 한 줄이다.
+
+$$
+\text{SelfAttention}(X) = \text{softmax}\!\left(\frac{(X W^Q)(X W^K)^\top}{\sqrt{d_k}}\right) (X W^V)
+$$
+
+수식 의미: 입력 $X$ 하나로부터 모든 토큰 쌍의 관계 점수를 한 번의 행렬 곱으로 계산하고, 가중합으로 새 표현을 만든다.
+
+### 해결: "왜 이게 RNN보다 강력한가?"
+
+세 가지 결정적 장점이 있다.
+
+**(1) 거리 무관 직접 연결.** "The animal ... it"에서 "it"과 "animal"이 50단어 떨어져 있어도, attention은 한 번에 직접 점수를 계산한다. RNN처럼 50번의 hidden state를 통과시키며 신호가 흐려질 일이 없다. 정보 흐름의 경로 길이가 모든 쌍에 대해 **상수 $O(1)$**.
+
+**(2) 완전한 병렬화.** 모든 점수와 가중합이 행렬 곱이다. 100단어든 10000단어든 한 번의 행렬 곱이고, GPU의 모든 코어가 동시에 일한다. 시퀀스 길이 $n$에 대한 직렬 단계 수가 **$O(1)$**.
+
+**(3) 동적 가중치.** 어느 단어가 어느 단어를 볼지가 **학습으로 결정**된다. 게다가 입력에 따라 **매번 달라진다** — RNN의 가중치는 입력과 무관하게 고정인 반면, attention 가중치는 입력 토큰들의 내적 결과로 즉석 계산된다.
+
+비용도 있다. 시간/메모리 복잡도가 **$O(n^2)$**이다. 모든 쌍의 점수를 계산하므로 $n \times n$ 행렬이 필요하다. RNN은 $O(n)$이었다. 이 트레이드오프는 — **짧은 시퀀스에서는 attention이 엄청 빠르고, 긴 시퀀스에서는 메모리 문제가 생긴다.** [5주차 마지막](/week/5/attention)에서 본 <Term id="flash-attention">Flash Attention</Term>은 이 $O(n^2)$ 메모리 문제를 IO-aware tiling으로 푸는 현대 답이다.
+
+| 비교 | RNN/LSTM | Self-Attention |
+|------|----------|----------------|
+| 시간 복잡도 | $O(n \cdot d^2)$ | $O(n^2 \cdot d)$ |
+| 직렬 단계 수 | $O(n)$ | $O(1)$ |
+| 정보 흐름 경로 길이 | $O(n)$ (멀수록 흐려짐) | $O(1)$ (모두 직접 연결) |
+| GPU 병렬화 | 어려움 | 자연스러움 |
+| 짧은 시퀀스 | 빠름 | 매우 빠름 |
+| 긴 시퀀스 | 메모리 OK / 속도 느림 | 메모리 폭발 |
+
+![Self-Attention 계산 과정. 입력 시퀀스 X (3개 토큰: "Thinking", "Machines", "Learn") → 세 개의 학습 가능 행렬 W^Q, W^K, W^V를 통과시켜 Q, K, V 행렬 생성 → Q와 K^T의 행렬 곱으로 3x3 점수 행렬 → √d_k로 나눔 → softmax(행 단위) → 3x3 attention 가중치 행렬 → V와 곱해 최종 출력. 단계별로 다른 색상 사용](/diagrams/week-6/transformer-1.png)
+
+### 현재 트렌드
+
+Self-attention은 NLP 너머로 퍼졌다. **Vision Transformer**(ViT, 2020)는 이미지를 16×16 patch로 잘라 시퀀스로 만들고 self-attention을 적용해 [3주차 CNN](/week/3/cnn)을 위협했다. **<Term id="detr">DETR</Term>**(2020)은 object detection을, **AlphaFold 2**(2021)는 단백질 구조 예측을 self-attention으로 풀었다. "위치 사이 직접 연결"이라는 본질적 강점이 도메인을 가리지 않는다.
+
+<Cite id="attention2017" />
+<Cite id="dosovitskiy2020" />
+
+---
+
+## Multi-Head Attention — 여러 관점을 동시에
+
+### 문제: "한 번의 attention으로 모든 관계를 다 잡을 수 있나?"
+
+Self-attention은 강력하지만 한 가지 한계가 있다. 단어 사이의 관계는 **여러 종류**다.
+
+- **문법 관계**: 주어-동사 일치 ("The cats **are** happy")
+- **참조 관계**: 대명사가 가리키는 명사 ("Tom said **he** ...")
+- **의미 관계**: 동의어, 반의어, 상하위어
+- **거리 관계**: 가까운 단어, 먼 단어
+- **순서 관계**: 시간 순서, 인과 순서
+
+한 set의 $W^Q, W^K, W^V$가 만드는 **하나의 attention 분포**는 한 종류의 관계에 집중하기 쉽다. 만약 attention이 문법 관계에 집중하면 의미 관계는 흐릿해지고, 그 반대도 마찬가지다. 사람의 작문에는 이 모든 관계가 동시에 작동하는데, 모델이 한 종류만 보면 부족하다.
+
+### 시도: "Self-Attention을 여러 개 병렬로 돌리자"
+
+가장 직관적인 발상 — **여러 set의 $W^Q, W^K, W^V$를 두고 각각 독립적으로 self-attention을 수행**한다. 각각을 **head**라 부른다.
+
+1. 입력 $X$를 $h$개 head로 보낸다.
+2. 각 head $i$는 자기만의 $W^Q_i, W^K_i, W^V_i$로 self-attention을 수행 → 출력 $\text{head}_i$.
+3. 모든 head 출력을 옆으로 이어붙인다(concatenate) → $[\text{head}_1; \text{head}_2; \ldots; \text{head}_h]$.
+4. 마지막 선형 변환 $W^O$로 차원을 정리.
+
+$$
+\text{MultiHead}(X) = \left[\text{head}_1; \ldots; \text{head}_h\right] W^O
+$$
+
+여기서 $\text{head}_i = \text{Attention}(X W^Q_i, X W^K_i, X W^V_i)$.
+
+이를 **<Term id="multi-head-attention">Multi-Head Attention</Term>(멀티 헤드 어텐션 — Self-Attention을 여러 head로 병렬 실행해 각 head가 다른 관계를 포착하도록 하는 구조)** 이라 한다.
+
+### 한계: "head가 많으면 계산도 그만큼 많아지는 것 아닌가?"
+
+언뜻 보면 head 8개는 self-attention 1개의 8배 비용이 든다. 그런데 원논문은 영리한 트릭을 썼다 — **각 head의 차원을 1/h로 줄인다.**
+
+원논문의 base 모델: $d_{model} = 512$, $h = 8$. 각 head의 $d_k = d_v = d_{model}/h = 64$.
+
+$W^Q_i, W^K_i, W^V_i \in \mathbb{R}^{d_{model} \times 64}$이므로, 한 head의 attention 행렬은 $n \times 64$. 8개 head를 합쳐도 결국 $n \times 512$로 다시 모인다. **총 파라미터 수와 계산량이 single-head $d_{model} = 512$ attention과 거의 같다.**
+
+직관적으로 — "한 사람이 512차원으로 한 번 보는 것" vs "8명이 각자 64차원으로 동시에 본 뒤 모은 것". 후자가 **다양한 관점을 동시에** 가져올 수 있다.
+
+### 해결: "head별로 정말 다른 패턴을 학습하나?"
+
+이 질문은 곧바로 검증되었다. Vaswani 팀은 학습된 BERT의 attention map을 head별로 시각화했다. 결과는 명확했다.
+
+| Head 종류 | 발견된 패턴 |
+|----------|------------|
+| Head A | 직전 토큰에만 주목 (positional pattern) |
+| Head B | 같은 단어에 주목 (identity) |
+| Head C | 동사가 자기 주어를 찾음 (syntactic dependency) |
+| Head D | 대명사 → 선행 명사 (anaphora resolution) |
+| Head E | 구두점에 주목 (delimiter pattern) |
+
+**서로 다른 head가 서로 다른 언어학적 관계를 자연스럽게 발견한다.** 명시적 supervision 없이도 — 그저 학습 신호가 흐르도록 했더니 head들이 각자 분업했다. 이것은 5주차 Bahdanau attention이 명시적 supervision 없이 단어 정렬을 발견한 것의 확장이다.
+
+비유하자면 — 한 회의에 여러 분야 전문가를 동시에 초청하는 것이다. 변호사는 법률 관계를, 회계사는 금전 관계를, 엔지니어는 기술 관계를 본다. 한 사람이 모든 관점을 동시에 가지긴 어렵지만, 여러 사람이 분업하면 풍성한 분석이 나온다. multi-head는 이 분업을 신경망 안에 내장한 셈이다.
+
+![Multi-Head Attention 구조도. 입력 X가 h=8개 head로 분기 → 각 head는 자기만의 W^Q_i, W^K_i, W^V_i로 self-attention 수행 → 8개 head 출력을 옆으로 이어붙임(concat) → 선형 투영 W^O → 최종 출력. 각 head의 attention map을 작은 heatmap으로 표시: 한 head는 직전 토큰, 한 head는 의존 관계, 한 head는 distant 관계 등 다른 패턴](/diagrams/week-6/transformer-2.png)
+
+### 현재 트렌드
+
+2024-2026 현재 head 수는 모델 규모에 따라 다르다.
+
+| 모델 | $d_{model}$ | head 수 | head 당 차원 |
+|------|-------------|---------|--------------|
+| Transformer base (2017) | 512 | 8 | 64 |
+| BERT-base (2018) | 768 | 12 | 64 |
+| GPT-3 (2020) | 12288 | 96 | 128 |
+| Llama 3 70B (2024) | 8192 | 64 (Q) / 8 (KV) | 128 |
+| Claude 3 Opus (추정) | 비공개 | 비공개 | - |
+
+흥미로운 변화: head 당 차원은 64 또는 128 부근에서 안정화됐고, 모델이 커지면 **head 수를 늘린다**. 또 한 가지 — Llama 2 70B 이후로 Q head 수와 KV head 수를 다르게 두는 **<Term id="gqa">GQA(Grouped-Query Attention)</Term>**가 표준이 됐다. 64개 query가 8개 group으로 묶여 같은 K, V를 공유한다. 이는 [5주차 마지막](/week/5/attention)에서 본 KV cache 압축 기법이다.
+
+<Cite id="attention2017" />
+
+---
+
+## Positional Encoding — 순서 정보 주입
+
+### 문제: "Self-attention은 단어 순서를 모른다"
+
+Self-attention의 강력함을 한 번 더 음미해보자 — 모든 토큰 쌍의 관계를 동시에 본다. 여기에 한 가지 약점이 숨어 있다. 입력 토큰의 **순서를 바꿔도 결과가 똑같다.**
+
+증명해보자. 입력 $X$의 행 순서를 바꾸는 순열 행렬을 $P$라 하자. 그러면 $\tilde{X} = PX$. self-attention 출력을 따라가면:
+
+$$
+\tilde{Q}\tilde{K}^\top = (PX W^Q)(PX W^K)^\top = P(X W^Q)(X W^K)^\top P^\top = P (Q K^\top) P^\top
+$$
+
+softmax도 행 단위로 계산되므로 똑같이 $P$가 따라가고, $V$ 가중합 후에도 $P$가 남는다. 결과: **출력도 같은 순열로 바뀔 뿐, 정보 자체는 똑같다.** 이 성질을 **permutation-equivariant**라 한다.
+
+이게 왜 문제인가? 자연어에서 **단어 순서는 결정적**이다.
+
+- "개가 사람을 물었다" vs "사람이 개를 물었다" — 의미가 정반대.
+- "I love you" vs "you love I" — 후자는 비문법.
+
+순서 정보 없이 self-attention만으로는 위 두 쌍을 구분할 수 없다. 이를 어떻게 풀까?
+
+### 시도 1: "위치 인덱스를 그대로 더하자"
+
+가장 단순한 발상 — 각 토큰에 자기 위치 번호를 더하는 것이다. 첫 토큰에 1, 둘째에 2, ... 100번째에 100. 그런데 위치 번호 100은 임베딩 값(보통 -1~1 범위)에 비해 너무 크다. 임베딩이 위치 정보에 묻혀버린다.
+
+대안: 정규화하자 — pos/n. 그런데 $n$이 시퀀스마다 다르다. 학습 때 $n=10$, 추론 때 $n=1000$이면 같은 위치(절반)인데 값이 달라진다.
+
+### 시도 2: "위치마다 학습 가능한 벡터를 두자"
+
+BERT가 채택한 방식: 각 위치 $0, 1, \ldots, L-1$에 대해 학습 가능한 임베딩 벡터 $p_0, p_1, \ldots, p_{L-1}$을 두고, 토큰 임베딩에 더한다. 학습 데이터에서 자연스럽게 위치 패턴을 배우게 한다.
+
+장점: 단순. 학습이 알아서 한다.
+단점: **학습 안 한 길이는 일반화 못함.** $L=512$로 학습했으면 $L=513$짜리 입력은 어떻게 처리할 위치 임베딩이 없다.
+
+### 한계: "고정 위치 임베딩의 길이 일반화"
+
+원논문 Vaswani 2017은 더 우아한 답을 골랐다 — **수학적으로 정의된 함수**로 위치를 인코딩.
+
+### 해결: Sinusoidal Positional Encoding
+
+차원 $d_{model}$의 위치 인코딩 벡터 $PE_{pos} \in \mathbb{R}^{d_{model}}$을 다음으로 정의한다.
+
+$$
+PE_{(pos, 2i)} = \sin\!\left(\frac{pos}{10000^{2i/d_{model}}}\right)
+$$
+
+$$
+PE_{(pos, 2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d_{model}}}\right)
+$$
+
+수식 의미: **위치 $pos$를 차원 $i$별로 다른 주파수의 sin 또는 cos 값으로 표현한다.** 짝수 차원은 sin, 홀수 차원은 cos. 분모의 $10000^{2i/d_{model}}$이 차원이 커질수록 기하급수적으로 커지므로, 작은 차원은 빠른 진동(짧은 주기), 큰 차원은 느린 진동(긴 주기)을 만든다.
+
+복잡해 보이지만 직관은 단순하다 — **시계 비유.** 시계의 초침은 빨리 돌고(60초 주기), 분침은 천천히 돌고(60분 주기), 시침은 더 천천히 돈다(12시간 주기). 시각을 표현할 때 세 바늘의 위치를 함께 쓰면 12시간 안에서 모든 초가 고유하게 표현된다. positional encoding의 차원별 sin/cos이 이 여러 주기의 바늘 역할을 한다.
+
+세 가지 핵심 성질이 있다.
+
+**(1) 고유성.** 모든 위치마다 다른 PE 벡터. 위치를 식별 가능.
+
+**(2) 길이 일반화.** 함수로 정의되어 있으므로, 학습 안 한 위치 $pos = 1000$에도 PE를 계산할 수 있다. 이론적으로 무한 길이 가능.
+
+**(3) 상대 위치 선형성.** 두 위치 $pos$와 $pos+k$의 PE 사이에는 **선형 관계**가 있다. 즉 $PE_{pos+k}$를 $PE_{pos}$에 작은 회전 행렬 $R_k$를 곱한 것으로 표현할 수 있다.
+
+$$
+PE_{pos+k} = R_k \cdot PE_{pos}
+$$
+
+수식 의미: 거리 $k$가 같으면 같은 회전이 일어난다. attention은 내적으로 점수를 계산하므로 **상대 거리에 따른 일관된 패턴**을 자연스럽게 배울 수 있다. 두 단어가 5단어 떨어진 경우와 50단어 떨어진 경우를 구분 가능.
+
+마지막으로 — PE를 **임베딩에 더한다**(concat이 아니라 add). 입력 표현은:
+
+$$
+X_0 = \text{TokenEmbedding}(X) + PE
+$$
+
+처음에는 더하기가 이상해 보일 수 있다. 토큰 정보와 위치 정보가 섞이지 않을까? 그러나 self-attention의 학습 가능한 $W^Q, W^K, W^V$가 두 정보를 적절히 분리해서 활용할 수 있다 — 차원이 충분히 크면(보통 768+) 두 정보가 거의 직교 부분 공간에 들어간다.
+
+![Positional Encoding 시각화. 좌측: pos×dim 히트맵으로 sin/cos 패턴 (작은 차원은 빠른 진동, 큰 차원은 느린 진동). 우측: 토큰 임베딩 벡터 + PE 벡터 = 입력 표현. 시계 비유 일러스트(초침/분침/시침으로 시각 표현)도 함께](/diagrams/week-6/transformer-3.png)
+
+### 현재 트렌드: RoPE의 부상
+
+Sinusoidal PE는 깔끔하지만, 2021년 이후로 **RoPE(Rotary Position Embedding)**가 사실상 표준이 됐다. Llama 1/2/3, Mistral, Mixtral, Gemma, DeepSeek, Qwen — 거의 모든 현대 오픈 소스 LLM이 RoPE를 쓴다.
+
+핵심 차이: sinusoidal PE는 **임베딩에 더해주는** 절대 위치 인코딩인 반면, RoPE는 **Q와 K에 회전 행렬을 곱하는** 상대 위치 인코딩이다.
+
+$$
+\tilde{q}_m = R_m q_m, \quad \tilde{k}_n = R_n k_n
+$$
+
+여기서 $R_m, R_n$은 위치 $m, n$에 따른 회전 행렬. 그러면 attention 점수는:
+
+$$
+\tilde{q}_m^\top \tilde{k}_n = q_m^\top R_m^\top R_n k_n = q_m^\top R_{n-m} k_n
+$$
+
+수식 의미: 두 위치의 점수가 **상대 거리 $n-m$에만 의존**한다. 절대 위치를 사라지게 한다. 이는 위치 일반화에 강하다 — 학습 시 컨텍스트 4096이어도 추론 시 32000으로 늘릴 수 있는 길이 외삽(extrapolation)이 더 안정적.
+
+2024년 100만 토큰 컨텍스트(Gemini 1.5, Claude 3)를 가능하게 한 핵심 기술 중 하나가 RoPE 확장(YaRN, NTK-aware scaling)이다. Llama 3는 학습은 8K로 했지만 RoPE 확장으로 128K 컨텍스트를 지원한다.
+
+골격은 그대로다 — "임베딩에 위치 정보를 주입한다"는 발상. 디테일이 더 정교해졌다.
+
+<Cite id="attention2017" />
+
+---
+
+## Transformer 전체 — 인코더-디코더 스택
+
+### 문제: "Self-attention과 multi-head, positional encoding으로 어떻게 한 번역기를 짜는가?"
+
+지금까지 만든 부품을 정리하자.
+
+- Self-Attention: 시퀀스 내부 관계를 잡는다.
+- Multi-Head: 여러 관계를 병렬로.
+- Positional Encoding: 순서 정보를 주입.
+
+이 부품들로 어떻게 번역기를 만들까? 답은 — [5주차 Seq2Seq](/week/5/attention)와 같은 **인코더-디코더 구조**를 그대로 쓰되, RNN을 self-attention으로 대체한다.
+
+### 시도: 6+6 스택 구조
+
+원논문 Vaswani 2017의 구조는 다음과 같다.
+
+1. **인코더**: 6개의 **인코더 블록**을 쌓는다. 각 블록은 같은 구조를 반복.
+2. **디코더**: 6개의 **디코더 블록**을 쌓는다. 각 블록은 인코더보다 한 부품 더 많다.
+
+각 블록의 부품을 살펴보자.
+
+**인코더 블록**:
+$$
+\text{Block}(x) = \text{LayerNorm}(x + \text{FFN}(\text{LayerNorm}(x + \text{MultiHead}(x))))
+$$
+
+순서대로 — (1) Multi-Head Self-Attention → (2) Add & LayerNorm → (3) Feed-Forward Network → (4) Add & LayerNorm. 두 부품 사이에 **Residual Connection** $x + f(x)$가 있다 — [4주차 ResNet](/week/4/resnet)에서 본 그 skip connection이다. 깊은 스택에서 기울기를 직접 흐르게 한다. 자세한 분석은 [6주차 FFN·Residual·LayerNorm](/week/6/ffn-residual)에서 다룬다.
+
+**디코더 블록**: 인코더 블록 + **한 가지 attention이 더** 있다.
+1. Masked Multi-Head Self-Attention (디코더 자기 자신만 본다)
+2. Cross-Attention (인코더 출력을 본다)
+3. FFN
+사이사이 모두 Add & LayerNorm.
+
+### 한계: "디코더는 왜 두 종류의 attention이 필요한가?"
+
+번역 과정을 떠올려보자. 영어 "I love you"를 한국어 "나는 너를 사랑한다"로 번역할 때, 디코더가 "사랑한다"를 생성할 시점에 두 종류의 정보가 필요하다.
+
+1. **이미 만든 출력 부분 ("나는 너를")** — 자연스러운 한국어 어순을 위해.
+2. **인코더가 처리한 입력 ("I love you")** — 무엇을 번역할지를 알기 위해.
+
+이 두 정보 종류가 디코더의 두 attention에 대응한다.
+
+**(1) Masked Self-Attention** — 디코더가 자기 자신만 본다. **<Term id="masked-self-attention">Masked</Term>(마스킹 — 미래 토큰을 못 보게 -∞로 가리는 것)** 이유: 학습 시 한 번에 전체 정답("나는 너를 사랑한다")을 input으로 넣되, 각 위치는 자기 이전까지만 봐야 한다. "사랑한다"를 예측할 때 "사랑한다" 자기 자신을 미리 보면 cheating. softmax 직전 점수에 -∞ 마스크를 씌워 미래 토큰의 가중치를 0으로 만든다.
+
+**(2) Cross-Attention** — Q는 디코더 상태에서, K와 V는 **인코더의 출력**에서 온다. 이는 정확히 [5주차 Bahdanau attention](/week/5/attention)이 하던 일이다 — 디코더가 인코더의 어디를 볼지 결정. **5주차의 attention이 transformer 디코더 안에 그대로 들어 있다.**
+
+| Attention 종류 | Q 출처 | K, V 출처 | 위치 |
+|---------------|--------|-----------|------|
+| Encoder Self-Attention | 인코더 | 인코더 | 인코더 블록 |
+| Decoder Masked Self-Attention | 디코더 | 디코더 (미래 마스크) | 디코더 블록 |
+| Cross-Attention | 디코더 | 인코더 | 디코더 블록 |
+
+### 해결: 전체 데이터 흐름
+
+번역 입력이 들어와서 출력이 나오는 전체 흐름을 추적하자.
+
+1. **입력 임베딩**: "I love you" 토큰화 → 임베딩 + Positional Encoding → $X_0 \in \mathbb{R}^{n \times d}$.
+2. **인코더 6개 블록**: $X_0 \to X_1 \to \ldots \to X_6$. 각 토큰 표현이 점점 풍부해진다.
+3. **디코더 입력**: 학습 시 정답 시퀀스 "[BOS] 나는 너를 사랑한다" 토큰화 → 임베딩 + PE → $Y_0$.
+4. **디코더 6개 블록**: 각 블록에서 (a) Masked Self-Attention, (b) Cross-Attention(K,V는 $X_6$ 사용), (c) FFN. $Y_0 \to Y_1 \to \ldots \to Y_6$.
+5. **출력 투영**: $Y_6$를 vocab 크기 logit 벡터로 선형 변환 → softmax → 다음 토큰 확률.
+6. **추론**: $\arg\max$ 또는 sampling으로 다음 토큰 선택. 자기회귀로 한 토큰씩 생성.
+
+원논문의 실험 결과는 충격이었다.
+
+| 모델 | WMT'14 En-De BLEU | WMT'14 En-Fr BLEU | 학습 시간 |
+|------|-------------------|-------------------|-----------|
+| Bahdanau RNNsearch (2015) | 25.16 | - | 다수 GPU·일 |
+| GNMT (Google, 2016, RNN+attention) | 24.6 | 39.92 | TPU 6일 |
+| Transformer base (2017) | 27.3 | 38.1 | **8 P100 12시간** |
+| Transformer big (2017) | **28.4** | **41.8** | 8 P100 3.5일 |
+
+핵심은 BLEU만이 아니다. **학습 시간이 단축**되었다. 8 GPU 12시간이면 거의 모든 연구실이 재현 가능한 규모다. 이 접근성이 후속 연구의 폭발을 가져왔다 — 1년 안에 BERT, GPT가 등장했다.
+
+![Transformer 전체 구조도. 좌측 인코더 스택 (6개 블록, 각 블록 내부에 Multi-Head Self-Attention → Add&Norm → FFN → Add&Norm 표시). 우측 디코더 스택 (6개 블록, 각 블록 내부에 Masked Multi-Head Self-Attention → Add&Norm → Cross-Attention → Add&Norm → FFN → Add&Norm). 입력 임베딩 + PE, 출력 임베딩 + PE. 인코더 최상단 출력에서 디코더 각 Cross-Attention으로 가는 화살표 (K, V 공급). 디코더 최상단에서 Linear → Softmax → 출력 확률](/diagrams/week-6/transformer-4.png)
+
+<Cite id="attention2017" />
+<Cite id="cs224n" />
+
+### 현재 트렌드: 인코더-디코더는 줄어들고 디코더-only가 표준
+
+흥미롭게도 — 원논문의 인코더-디코더 구조는 2026년 현재 **소수 변종**이 됐다. 그 이유는 [6주차 BERT vs GPT](/week/6/bert-gpt)에서 자세히 본다. 핵심 변화:
+
+| 시기 | 표준 구조 | 대표 모델 |
+|------|-----------|-----------|
+| 2017-2019 | 인코더-디코더 | Transformer (번역), T5 |
+| 2018-2020 | 인코더만 (BERT 계열) | BERT, RoBERTa |
+| 2020+ | **디코더만** (GPT 계열) | GPT-3/4, Claude, Llama, Mistral, Gemini |
+
+**"왜 디코더-only가 이겼나?"**의 답은 — 통일된 학습 목표(다음 토큰 예측)와 in-context learning(문맥에서 예시를 보고 새 작업 수행)이 가능했기 때문이다. 아키텍처 자체는 [Vaswani 2017의 디코더 블록](/week/6/transformer)을 그대로 가져다 인코더 없이 N개 쌓은 것이다 — 골격이 8년째 살아있다.
+
+---
+
+## 현재 트렌드 — 2024-2026 Transformer 변형
+
+### 문제: "원논문 그대로 쓰면 학습이 안정적이지 않다"
+
+Transformer가 등장한 직후, 큰 규모로 학습하려는 시도들에서 학습 불안정 문제가 보고됐다. 작은 모델(base)은 문제가 없지만 100M 파라미터가 넘어가면 학습이 발산하거나 정체했다.
+
+### 해결: 디테일의 진화
+
+골격(Self-Attention + FFN + 6+6 스택)은 그대로 유지하면서, **각 부품을 더 안정적이고 효율적**으로 다듬는 작업이 8년째 이어졌다. 핵심 변화를 정리하면:
+
+| 부품 | 2017 원본 | 2024-2026 표준 | 이유 |
+|------|----------|---------------|------|
+| LayerNorm 위치 | Post-LN (블록 출력 후) | **Pre-LN** (블록 입력 전) | 깊은 모델 학습 안정성 |
+| Normalization | LayerNorm | **RMSNorm** | 평균 계산 생략, 약간 빠름 |
+| Position Encoding | Sinusoidal Add | **RoPE** (회전) | 길이 일반화, 상대 위치 |
+| Attention | MHA (Multi-Head) | **GQA** (Grouped-Query) | KV cache 4-8x 압축 |
+| FFN 활성화 | ReLU | **SwiGLU** | 같은 파라미터로 더 좋은 성능 |
+| Attention 구현 | naive | **Flash Attention** | IO-aware, 학습 가속 |
+
+이 디테일들이 어떻게 함께 작동하는지 한 모델로 보자 — Llama 3 70B (2024).
+
+```
+Llama 3 70B 블록 (디코더-only, 80개 스택):
+  ┌─ x_in
+  │
+  │  RMSNorm           ← LayerNorm 대신
+  │  GQA Attention     ← MHA 대신, 64 Q heads + 8 KV heads
+  │  + RoPE on Q, K    ← Sinusoidal PE 대신
+  │  + Flash Attention ← naive 대신
+  │  + Residual (x_in)
+  │
+  │  RMSNorm
+  │  SwiGLU FFN        ← ReLU FFN 대신
+  │  + Residual
+  │
+  └─ x_out
+```
+
+비교: 2017 원논문 Transformer 블록과 본질은 같다 — Self-Attention + FFN + Residual + Norm. 하지만 **모든 부품이 한 번씩 업그레이드**됐다.
+
+### 또 다른 흐름: Attention 비용 자체를 줄이려는 노력
+
+[5주차 마지막](/week/5/attention)에서 본 Flash Attention은 attention의 메모리 IO를 최적화했다. 그 외에도 — Mistral 7B의 **Sliding Window Attention** (각 토큰이 가까운 4096개만 봄), GPT-4(추정)·DeepSeek V3의 **Mixture of Experts** (FFN을 expert 8개 중 2개만 활성), DeepSeek V3의 **MLA**(Multi-Head Latent Attention, GQA보다 더 압축).
+
+골격은 한결같다. 디테일이 정교해진다. 그래서 2017년 논문을 이해하면 2026년 모델의 99%를 이해한 셈이다.
+
+![2017 원본 Transformer 블록 vs 2024 Llama 3 블록 비교. 좌측: Post-LN, MHA, Sinusoidal PE, ReLU FFN. 우측: Pre-RMSNorm, GQA + RoPE + Flash, SwiGLU FFN. 화살표로 각 부품의 진화를 표시](/diagrams/week-6/transformer-5.png)
+
+### Encoder-Decoder는 어디로?
+
+원논문의 우아한 인코더-디코더 구조는 일부 영역(번역, 요약, T5 계열)에서만 살아남았다. 메인스트림 LLM은 **디코더-only**로 통일됐다. 그 이유는 [6주차 BERT vs GPT](/week/6/bert-gpt)에서 자세히 다룬다.
+
+요약하면 — Transformer는 살아있다. RNN을 빼고 Self-Attention만 남긴 그 구조가 8년째 표준이다. Vaswani 팀이 던진 한 문장 "Attention Is All You Need"가 정말 그랬다.
+
+<Cite id="attention2017" />
+<Cite id="dao2022flashattention" />
+
+---
+
+## 정리: 다음 단계로
+
+이 토픽에서 배운 핵심:
+
+1. **RNN의 진짜 병목은 정보 압축이 아니라 시간 축 직렬 처리**였다. GPU의 행렬 곱 병렬성을 살리려면 RNN을 빼야 했다.
+2. **Self-Attention** — 같은 시퀀스에서 Q, K, V를 모두 뽑아 모든 토큰 쌍의 관계를 한 번의 행렬 곱으로 계산. 거리 무관 직접 연결, 완전 병렬화, 동적 가중치.
+3. **Multi-Head Attention** — h개 head로 차원을 나눠 병렬 self-attention. 각 head가 다른 관계(문법, 의미, 거리, 참조)를 자연스럽게 분업.
+4. **Positional Encoding** — self-attention의 permutation-equivariance를 보완. sin/cos 다중 주파수로 위치 표현, 길이 일반화 가능.
+5. **Transformer = 인코더 N개 + 디코더 N개 스택**. 디코더는 Masked Self-Attention + Cross-Attention의 두 layer를 갖는다. Cross-Attention이 5주차의 Bahdanau attention과 동일한 역할.
+6. **Vaswani 2017** — 8 GPU 12시간 학습으로 WMT'14 SOTA. 학습 접근성의 폭발적 상승.
+7. **2024-2026 진화** — 골격은 그대로(8년째), 디테일은 진화: Pre-LN, RMSNorm, RoPE, GQA, SwiGLU, Flash Attention.
+
+Transformer가 던진 더 큰 질문: **"통일된 아키텍처로 모든 것을 풀자."** Vision, Speech, Code, Robotics, Biology — 모든 도메인이 self-attention을 채택하면서 AI 연구는 도메인별 모델 설계에서 **공통 백본 + 도메인별 데이터**의 시대로 넘어갔다.
+
+다음 단계:
+
+- **[FFN · Residual · LayerNorm](/week/6/ffn-residual)** — 이 토픽에서 살짝 다룬 Transformer 블록의 나머지 부품들. [4주차 ResNet](/week/4/resnet)의 skip connection이 여기서 다시 활약한다. 왜 LayerNorm이고 BatchNorm이 아닌지, FFN의 두 층 MLP가 어떤 역할을 하는지.
+- **[BERT vs GPT](/week/6/bert-gpt)** — 같은 Transformer에서 갈라진 두 갈래. BERT는 인코더만(이해), GPT는 디코더만(생성). 왜 디코더-only가 이겼는지.
+- **[√dk 스케일링](/week/6/sqrt-dk-scaling)** — 이 토픽에서 도입한 $\sqrt{d_k}$의 분산 분석. softmax 포화 정량화. Luong dot의 한계가 어떻게 정확히 이 한 줄로 해결되는지.
+- **[Scaling Law](/week/6/scaling-law)** — 모델 크기, 데이터 양, 컴퓨트와 성능의 관계. GPT-4가 왜 그렇게 큰지의 이론적 배경.
+
+Vaswani 팀이 2017년에 던진 한 문장 — "Attention Is All You Need" — 은 도발적인 제목이었다. 하지만 8년이 지난 지금, 그 문장은 도발이 아니라 **사실**이 됐다. 우리가 매일 쓰는 ChatGPT, Claude, Gemini는 모두 이 한 논문의 직계 후손이다. 그 골격을 이해했다는 것은 — 현대 AI의 척추를 봤다는 뜻이다.
+
+<Cite id="goodfellow2016" />

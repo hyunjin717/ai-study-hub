@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 4: Vision AI 심화 — 깊이의 벽과 데이터 부족 극복</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+  :root {
+    --r-background-color: #0f172a;
+    --r-main-color: #e2e8f0;
+    --r-heading-color: #f8fafc;
+    --r-link-color: #60a5fa;
+    --accent: #818cf8;
+    --accent2: #34d399;
+    --accent3: #fbbf24;
+    --surface: rgba(30, 41, 59, 0.8);
+  }
+  .reveal { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 28px; }
+  .reveal h1 { font-size: 2.2em; color: var(--accent); font-weight: 800; }
+  .reveal h2 { font-size: 1.4em; color: var(--accent); font-weight: 700; margin-bottom: 0.4em; }
+  .reveal h3 { font-size: 1.05em; color: var(--accent2); font-weight: 600; }
+  .reveal table { margin: 0.4em auto; border-collapse: collapse; font-size: 0.72em; }
+  .reveal th { background: rgba(129, 140, 248, 0.2); padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal td { padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal .formula-box { background: var(--surface); border-left: 4px solid var(--accent); padding: 0.8em 1.2em; margin: 0.6em 0; border-radius: 0 8px 8px 0; text-align: center; font-size: 1.05em; }
+  .reveal .insight-box { background: rgba(52, 211, 153, 0.1); border-left: 4px solid var(--accent2); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-style: italic; font-size: 0.9em; }
+  .reveal .warning-box { background: rgba(251, 191, 36, 0.1); border-left: 4px solid var(--accent3); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-size: 0.9em; }
+  .reveal ul { text-align: left; margin-left: auto; margin-right: auto; max-width: 92%; }
+  .reveal ul li { margin: 0.35em 0; line-height: 1.5; font-size: 0.88em; }
+  .reveal .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; align-items: start; margin-top: 0.4em; }
+  .reveal .two-col > div { background: var(--surface); border-radius: 8px; padding: 0.9em 1em; }
+  .reveal .two-col h3 { margin-top: 0; font-size: 1em; }
+  .reveal .two-col ul { font-size: 0.82em; max-width: 100%; }
+  .reveal .two-col ul li { margin: 0.3em 0; }
+  .reveal .slide-img { display: block; margin: 0.4em auto; max-height: 45vh; max-width: 85%; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+  .reveal .group-divider { background: linear-gradient(135deg, rgba(129, 140, 248, 0.18), rgba(52, 211, 153, 0.12)); border-radius: 14px; padding: 1.5em 2em; }
+  .reveal .group-divider .group-num { font-size: 0.7em; letter-spacing: 0.2em; color: var(--accent2); }
+  .reveal .tag { display: inline-block; background: rgba(129, 140, 248, 0.25); color: var(--accent); padding: 0.1em 0.55em; border-radius: 4px; font-size: 0.75em; margin: 0 0.15em; }
+  .reveal section { text-align: left; }
+  .reveal .center { text-align: center; }
+  .reveal small { font-size: 0.7em; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ===== Opening ===== -->
+<section class="center">
+  <h1>Week 4</h1>
+  <h2 style="color: var(--accent2); margin-top: 0.3em;">Vision AI 심화 — 깊이의 벽과 데이터 부족 극복</h2>
+  <p style="margin-top: 1.6em; font-size: 0.88em; color: #cbd5e1;">
+    ResNet은 어떻게 '깊이의 벽'을 뚫었고, 작은 데이터로 거대 모델을 어떻게 활용하는가?
+  </p>
+  <p style="font-size: 0.75em; color: #94a3b8; margin-top: 2em;">
+    <span class="tag">ResNet</span>
+    <span class="tag">Residual Connection</span>
+    <span class="tag">Transfer Learning</span>
+    <span class="tag">Augmentation</span>
+  </p>
+  <aside class="notes">
+    3주차 CNN 진화의 마지막에서 VGG가 '깊이가 답이다'를 증명했지만, 56층 plain net이 20층보다 학습 에러가 더 높다는 모순이 있었습니다. 오늘은 이 모순을 푸는 ResNet, ResNet 같은 거대 모델을 작은 데이터에 활용하는 Transfer Learning, 데이터 자체를 늘리는 Augmentation까지 — 'Vision AI 심화'를 다룹니다. 세 토픽 모두 '데이터 부족이라는 현실의 벽을 어떻게 넘는가'로 묶입니다.
+  </aside>
+</section>
+
+<!-- ===== Group 1 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 1</div>
+  <h2 style="margin-top: 0.2em;">깊이의 벽을 넘다 — ResNet</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">Degradation Problem과 H(x) = F(x) + x</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">Degradation</span>
+    <span class="tag">Residual Block</span>
+    <span class="tag">Skip Connection</span>
+    <span class="tag">Bottleneck</span>
+  </p>
+</section>
+
+<!-- ===== Slide 1-1: Degradation Problem ===== -->
+<section>
+  <h2>Degradation Problem: 56층이 20층보다 학습 에러가 높다</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>VGG의 결론 '깊이가 답이다'를 그대로 밀어붙여 56층 plain net 학습 → 학습 에러가 20층보다 더 높음</li>
+        <li>과적합과 다름. 학습 에러 자체가 높다 → 학습이 안 되는 것</li>
+        <li>이론적 모순: 56층의 추가된 36개 층이 항등 함수만 되어도 최소 20층과 같은 성능 — '항등 함수조차 학습 못 한다'</li>
+        <li>He·Xavier 초기화와 BN으로 30층까지는 풀렸지만, 곱셈 chain의 본질적 위험은 그대로</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-4/resnet-1.png" class="slide-img" alt="Plain Net 학습 곡선 비교">
+    </div>
+  </div>
+  <div class="insight-box">
+    <strong>He 팀의 진단</strong>: 표현 능력은 충분, SGD로 가중치를 찾는 게 어렵다. 깊을수록 손실 표면 험준 — 거대 미로에서 출구를 더듬어 찾는 셈. <strong>해법 방향: 구조를 바꿔 항등 함수를 자명하게.</strong>
+  </div>
+  <aside class="notes">
+    He 팀이 'VGG보다 깊으면 더 좋겠지' 가설을 직접 테스트, CIFAR-10에서 56층 plain net이 20층보다 학습 에러가 더 높음을 발견. 핵심은 학습 에러 자체가 높다 — 과적합이 아니라 학습 실패. 이론적 모순: 56층 = 20층의 상위집합, 추가된 36개 층이 항등 함수만 되면 최소 같은 성능이어야 함. 즉 '항등 함수조차 학습 못 한다'가 진짜 메시지. He 팀이 Degradation Problem이라 명명. 진단이 결정적인 이유는 해법 방향을 정해주기 때문 — 정공법이 아니라 발상의 전환으로.
+  </aside>
+</section>
+
+<!-- ===== Slide 1-2: Residual Block ===== -->
+<section>
+  <h2>Residual Block: H(x) = F(x) + x — 잔차만 학습한다</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>발상의 전환</strong>: 출력 H(x) 전체를 학습하지 말고 잔차 F(x) = H(x) − x만 학습</li>
+        <li><strong>핵심 직관</strong>: '아무것도 안 함'이 최선이면 F(x)=0만 학습. 가중치를 0 근처로 보내는 건 매우 쉬운 학습</li>
+        <li>비유: 시험에서 '백지 답안 새로 쓰기'보다 '답안에서 틀린 곳만 고치기'가 쉽다</li>
+        <li>차원 다르면 1×1 Conv (projection shortcut), 같으면 그대로 (identity shortcut)</li>
+        <li><strong>Basic</strong> (3×3, 3×3) vs <strong>Bottleneck</strong> (1×1축소-3×3-1×1복원) — 같은 예산으로 더 깊게</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-4/resnet-2.png" class="slide-img" alt="Residual Block 구조도">
+    </div>
+  </div>
+  <div class="formula-box">
+    \( H(x) = F(x) + x \)
+  </div>
+  <aside class="notes">
+    네트워크가 출력 전체가 아니라 입력에 더해줄 보정값(잔차)만 학습. 결정적 효과는 항등 함수 난이도 — F(x)=0만 되면 출력이 그대로 x, 가중치를 0 근처로 보내는 건 정규화·초기화가 자연스럽게 도와줌. 항등 함수가 학습 시작점 옆에. 시험 비유 — 답안에서 틀린 곳만 고치기. Bottleneck의 1×1-3×3-1×1: 256→64로 줄여 3×3 적용 후 64→256 복원. 256채널 그대로 3×3은 약 59만 파라미터, Bottleneck 합쳐 약 7만 — 16배 적음. 같은 예산으로 깊이 3배.
+  </aside>
+</section>
+
+<!-- ===== Slide 1-3: 기울기 흐름 ===== -->
+<section>
+  <h2>왜 깊어도 학습되는가 — 곱셈 chain을 우회하는 +1</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>기울기는 본질적 곱셈 chain. 100층에서 평균 미분 0.9면 0.9<sup>100</sup> ≈ 0.000027 → 사실상 0</li>
+        <li>비유: 100명이 90% 정확히 메시지 전달 → 마지막 사람은 0.003%만 받음</li>
+        <li>ResNet 블록 x<sub>l+1</sub> = x<sub>l</sub> + F(x<sub>l</sub>) → 신호가 덧셈으로 분해</li>
+        <li><strong>역전파 기울기에 '1 + ...' 등장</strong>: 곱셈 chain이 0이 되어도 1은 살아남음 — 출력 기울기가 입력으로 직접 전달</li>
+        <li>He 2016: pre-activation으로 1001층 ResNet CIFAR-10 학습 (에러 4.62%)</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-4/resnet-4.png" class="slide-img" alt="기울기 흐름 비교">
+    </div>
+  </div>
+  <div class="formula-box">
+    \( \dfrac{\partial L}{\partial x_l} = \dfrac{\partial L}{\partial x_L} \cdot \left(1 + \dfrac{\partial}{\partial x_l} \sum_i F(x_i, W_i)\right) \)
+  </div>
+  <div class="insight-box">
+    <strong>케이블카 비유</strong>: 산길(F)이 막혀도 직통 케이블카(skip)는 작동. 신호가 절대 사라지지 않음 → 152층, 1001층 학습 가능. ImageNet top-5 3.57%로 인간 수준(5.1%) 처음 추월.
+  </div>
+  <aside class="notes">
+    항등 함수만으론 1000층 학습이 다 설명 안 됨. 두 번째 핵심은 기울기 흐름. 곱셈 chain은 본질적 위험 — 한 층이라도 작아지면 전체 무력화. ResNet은 신호가 덧셈으로 분해되어, 미분에서 1이 등장. 잔차 항이 0이 되어도 1은 살아남아 출력 기울기가 입력에 직접 전달되는 하한선 보장. He 2016 후속 논문에서 정식 증명. ResNet-152 단일 top-5 4.49%, 앙상블 3.57%로 ILSVRC 2015 우승. 이 한 줄이 Transformer, Stable Diffusion U-Net, AlphaFold 모든 곳에 들어 있음.
+  </aside>
+</section>
+
+<!-- ===== Group 2 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 2</div>
+  <h2 style="margin-top: 0.2em;">남이 학습한 모델 빌려쓰기 — Transfer Learning</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">ImageNet 가중치가 의료 영상에도 통하는 이유</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">Pretrained Model</span>
+    <span class="tag">Feature Extraction</span>
+    <span class="tag">Fine-tuning</span>
+    <span class="tag">LoRA</span>
+  </p>
+</section>
+
+<!-- ===== Slide 2-1: Why Transfer Learning ===== -->
+<section>
+  <h2>왜 ImageNet 가중치가 의료 영상에도 도움이 되는가</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>현실: ImageNet 1,400만 vs 의료 100장. ResNet-50 (2,500만 파라미터) from scratch → 그냥 외움</li>
+        <li><strong>핵심 통찰</strong>: ImageNet 모델은 1000 분류기가 아니라 일반적 '시각적 특징 추출기'</li>
+        <li>CNN 계층별: 1-2층 Gabor 필터 유사(도메인 무관), 중간 층 텍스처·부분, 마지막 층 ImageNet 특화</li>
+        <li>의료 영상도 명암 변화의 자연 이미지 — 가장자리·텍스처 추출은 어디서든 유효</li>
+      </ul>
+      <table style="margin-top: 0.5em;">
+        <tr><th>전략 (chest X-ray 100장)</th><th>AUC</th></tr>
+        <tr><td>From scratch</td><td>~0.60 (무작위)</td></tr>
+        <tr><td>+ Feature Extraction</td><td>~0.85</td></tr>
+        <tr><td>+ Fine-tuning</td><td><strong>~0.93</strong></td></tr>
+      </table>
+    </div>
+    <div>
+      <img src="/diagrams/week-4/transfer-learning-1.png" class="slide-img" alt="CNN 계층별 특징 시각화">
+    </div>
+  </div>
+  <div class="insight-box">
+    같은 100장 데이터에서 격차 0.33 — <strong>'초기 가중치를 무엇으로 시작하느냐'의 차이만으로</strong>.
+  </div>
+  <aside class="notes">
+    ResNet-50 2500만 파라미터 학습엔 1400만 장 ImageNet 필요, 실무는 100장. 자연스러운 의문 '개·고양이 모델이 왜 폐렴 X-ray에 도움?' 답은 CNN 계층별 시각화 — 1-2층은 Gabor 필터 형태로 자동 수렴, 자연 이미지 통계적 보편성에서 나오는 도메인 무관 특징. Yosinski 2014가 정량적으로 측정. 수치 사례: from scratch AUC 0.60 → ImageNet pretrained + Fine-tuning 0.93. 같은 100장에서 0.33 격차 — 초기 가중치 차이만으로.
+  </aside>
+</section>
+
+<!-- ===== Slide 2-2: Feature Extraction vs Fine-tuning ===== -->
+<section>
+  <h2>Feature Extraction vs Fine-tuning — 두 가지 전략</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color: var(--accent2);">Feature Extraction (앞 동결)</h3>
+      <ul>
+        <li>백본 전체 freeze, 새 분류층만 학습</li>
+        <li>수식: ŷ = g<sub>φ</sub>(f<sub>θ</sub>(x)) — θ 고정, φ만 학습</li>
+        <li>학습률 보통값 (10<sup>-3</sup>), 짧은 학습 시간</li>
+        <li>데이터 수십~수백 장, 유사 도메인에 강함</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color: var(--accent3);">Fine-tuning (뒷부분 풀어 미세조정)</h3>
+      <ul>
+        <li>분류층 교체 + 뒷부분 깊은 층 함께 학습</li>
+        <li>학습률 매우 작게 (10<sup>-5</sup> ~ 10<sup>-4</sup>)</li>
+        <li>데이터 수백~수천 장 + 약간 다른 도메인</li>
+        <li>4분면: 데이터 양 × 도메인 유사도로 결정</li>
+      </ul>
+    </div>
+  </div>
+  <div class="formula-box">
+    LoRA: \( W_{\text{new}} = W + BA, \quad B \in \mathbb{R}^{d \times r}, A \in \mathbb{R}^{r \times d}, r \ll d \)
+  </div>
+  <div class="insight-box">
+    <strong>2024-2026 현재</strong>: Foundation Model (CLIP zero-shot) + PEFT/LoRA. d=4096, r=8이면 학습 파라미터 0.4% — 90-95% 성능 회복. QLoRA로 7B 모델 fine-tuning을 RTX 4090(약 200만 원)에서.
+  </div>
+  <aside class="notes">
+    Feature Extraction: ResNet 마지막 분류층 떼고 새 분류층 붙임. 앞쪽 모두 동결, 새 분류층만 학습. 수식 g_φ(f_θ(x)) — θ 고정, φ만 학습. Fine-tuning: 마지막 층 교체 + 뒷부분 깊은 층 함께 학습, 매우 작은 학습률(10⁻⁵). 4분면 규칙: 데이터 양 × 도메인 유사도. 2024-2026 트렌드: CLIP의 zero-shot transfer가 27개 데이터셋 중 16개에서 ResNet-50 supervised 능가. LoRA는 ΔW = BA로 r=8이면 학습 파라미터 0.4%. QLoRA는 4bit 양자화 더해 5-10배 메모리 절감, RTX 4090에서 7B 모델 fine-tuning 가능. 어댑터를 USB처럼 끼고 빼는 운영 가능.
+  </aside>
+</section>
+
+<!-- ===== Group 3 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 3</div>
+  <h2 style="margin-top: 0.2em;">데이터를 늘리기 — Augmentation</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">라벨 보존 변환으로 가짜 데이터 만들기</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">Flip/Crop/Color</span>
+    <span class="tag">Cutout</span>
+    <span class="tag">Mixup</span>
+    <span class="tag">CutMix</span>
+    <span class="tag">RandAugment</span>
+  </p>
+</section>
+
+<!-- ===== Slide 3-1: Why Augmentation ===== -->
+<section>
+  <h2>왜 증강인가 — 라벨 보존 변환으로 가짜 데이터 만들기</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>파라미터 수백만~수십억 vs 라벨 이미지 수천~수만 → 모델 가장 쉬운 학습은 픽셀 외우기 (과적합)</li>
+        <li>라벨링 비싸다: 자율주행 한 장 수십 분, 의료 한 시간에 수십 장</li>
+        <li><strong>핵심 통찰</strong>: '고양이를 좌우 뒤집어도, 회전해도 여전히 고양이' — 라벨 불변 자연 변동성</li>
+        <li>기본 증강: Horizontal Flip, Random Crop, Rotation ±10°, Color Jitter, Random Resized Crop</li>
+        <li>매 epoch 무작위 적용 → 같은 이미지 두 번 보지 않음. N장 × K변환 ≈ N×K 효과</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-4/augmentation-1.png" class="slide-img" alt="기본 증강 갤러리">
+    </div>
+  </div>
+  <div class="warning-box">
+    주의: 모든 변환이 안전하지 않음. 6→9 회전, b→d 뒤집기는 라벨 변경. 자연 이미지는 좌우 뒤집기 안전, 글자/숫자는 위험. 의료·위성은 90°/180° 회전도 안전한 경우 多.
+  </div>
+  <aside class="notes">
+    Dropout/BN은 '모델이 외우기 힘들게' 만드는 우회로일 뿐, 외울 대상 데이터가 적다는 본질은 그대로. 라벨링 비용 — 자율주행 한 장 수십 분, 의료 영상 한 시간에 수십 장, ImageNet 1400만 장은 다시 만들 엄두 안 남. 핵심 통찰: 라벨 보존 자연 변동성. 매 epoch 무작위 변환 → 같은 이미지 두 번 안 봄. 기본 증강 한계: 한 장 안에서 끝나서 occlusion, 큰 형태 변화, 객체 결합 못 만듦 → 고급 증강 필요.
+  </aside>
+</section>
+
+<!-- ===== Slide 3-2: Cutout / Mixup / CutMix + 자동 증강 ===== -->
+<section>
+  <h2>Cutout · Mixup · CutMix — 그리고 자동 증강</h2>
+  <div class="two-col">
+    <div>
+      <h3 style="color: var(--accent2);">고급 증강 (2017-2019)</h3>
+      <ul>
+        <li><strong>Cutout</strong>: 무작위 사각형을 0으로 마스킹 → occlusion 강건성. Dropout의 입력 공간 버전</li>
+        <li><strong>Mixup</strong>: 두 이미지를 λ:(1−λ) 픽셀+라벨 선형 결합. λ ~ Beta(α,α), α∈[0.1, 0.4] → 부드러운 결정 경계</li>
+        <li><strong>CutMix</strong>: Cutout처럼 자르되 다른 이미지 패치로 채움. 라벨은 면적 비율 → Cutout + Mixup 결합</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="color: var(--accent3);">자동 증강 (2019-2020)</h3>
+      <ul>
+        <li><strong>AutoAugment</strong>: RNN 컨트롤러 + 강화학습으로 정책 탐색. ImageNet 약 5,000 GPU-시간</li>
+        <li><strong>RandAugment</strong>: 탐색 제거. 14개 후보 중 N개 균등 무작위, magnitude M 동일. 단 (N, M) 두 하이퍼파라미터</li>
+        <li>탐색 비용 0인데 AutoAugment 동등 또는 그 이상 → 실무 표준</li>
+        <li>ViT 시대: RandAugment + Mixup + CutMix + Random Erasing 동시 필수</li>
+      </ul>
+    </div>
+  </div>
+  <div class="formula-box">
+    Mixup: \( \tilde{x} = \lambda x_i + (1-\lambda) x_j, \quad \tilde{y} = \lambda y_i + (1-\lambda) y_j \)
+  </div>
+  <div class="insight-box">
+    <strong>왜 RandAugment가 통하나?</strong> AutoAugment '최적 정책' 분석 결과 정책 정보량 매우 작음 — 진짜 중요한 건 magnitude 하나로 결정. 강한 모델은 강한 증강, 약한 모델은 약한 증강.
+  </div>
+  <aside class="notes">
+    Cutout(2017): 무작위 사각형 마스킹 — 한두 특징(얼굴)에만 의존하지 않게. Dropout의 입력 공간 버전. Mixup(ICLR 2018): 두 샘플 픽셀+라벨 선형 결합, λ ~ Beta(α,α), α=0.2면 대부분 거의 원본 가끔 강하게 섞임. 결정 경계 부드럽게, 적대적 입력 강건. CutMix(ICCV 2019): Cutout 비효율(0으로 버림) 해결, 다른 이미지 패치로 채우고 면적 비율로 라벨 혼합. AutoAugment: RNN+강화학습 정책 탐색, 5000 GPU-시간. RandAugment: 탐색 제거, (N=2, M=9~14) 그리드만. 통하는 이유는 AutoAugment 최적 정책의 정보량이 매우 작고 magnitude가 결정적이라는 통찰. ViT 시대 강한 증강 필수 — DeiT/Swin 표준은 RandAugment+Mixup+CutMix+Random Erasing 동시.
+  </aside>
+</section>
+
+<!-- ===== Closing / Wrap-up ===== -->
+<section>
+  <h2 class="center">4주차 정리</h2>
+  <ul>
+    <li><strong>ResNet — 깊이의 벽</strong>: Degradation Problem(56층>20층 학습 에러) → H(x)=F(x)+x로 항등 함수를 시작점 옆에 + '+1' 항이 곱셈 chain 우회 → 152층, 1001층 학습. ImageNet 사람 수준 처음 추월</li>
+    <li><strong>Transfer Learning — 데이터 부족 ①</strong>: ImageNet 사전학습 = 일반 시각 특징 추출기. Feature Extraction(앞 동결) vs Fine-tuning(뒷부분 풀기). LoRA로 학습 파라미터 0.5%만으로 90-95% 회복</li>
+    <li><strong>Augmentation — 데이터 부족 ②</strong>: 라벨 보존 변환으로 가짜 데이터. Cutout·Mixup·CutMix → AutoAugment의 강화학습이 RandAugment의 (N, M) 두 하이퍼파라미터로 단순화</li>
+  </ul>
+  <div class="insight-box">
+    <strong>한 줄기 서사</strong>: ResNet으로 깊은 모델 만들고 → Transfer Learning으로 우리 데이터에 옮기고 → Augmentation으로 데이터까지 늘린다. <strong>실전 Vision 파이프라인의 거의 전부.</strong>
+  </div>
+  <p style="font-size: 0.75em; color: #94a3b8; margin-top: 1.5em; text-align: center;">
+    핵심 키워드:
+    <span class="tag">Residual Connection</span>
+    <span class="tag">Transfer Learning</span>
+    <span class="tag">Mixup/CutMix</span>
+  </p>
+  <aside class="notes">
+    핵심 서사: ResNet은 깊이의 벽(degradation)을 H(x)=F(x)+x로 풀고, '+1' 항이 곱셈 chain을 우회해 1001층까지 학습 가능. Transfer Learning은 데이터 부족 벽 ① — ImageNet pretrained 모델은 일반 시각 특징 추출기, Feature Extraction과 Fine-tuning 두 전략 + LoRA로 거대 모델 0.5% 업데이트. Augmentation은 데이터 부족 벽 ② — 라벨 보존 변환의 기본 증강에서 Cutout/Mixup/CutMix로, AutoAugment의 5000 GPU-시간 탐색이 RandAugment의 두 하이퍼파라미터로 단순화. 세 토픽이 '깊은 모델 만들고 → 우리 데이터에 옮기고 → 데이터 늘린다'로 묶임.
+  </aside>
+</section>
+
+<!-- ===== Next Week Bridge ===== -->
+<section class="center">
+  <h2 style="color: var(--accent2);">Next Week → Week 5</h2>
+  <p style="font-size: 0.88em; margin-top: 1em;">텍스트와 시퀀스 데이터</p>
+  <ul style="display: inline-block; text-align: left; margin-top: 1em;">
+    <li><strong>w5-text-embed</strong> — 텍스트를 벡터로 (Word2Vec, GloVe, Subword)</li>
+    <li><strong>w5-rnn</strong> — RNN과 LSTM, 순환 구조의 한계</li>
+    <li><strong>w5-attention</strong> — Attention 메커니즘 (Transformer 직계 전신)</li>
+  </ul>
+  <div class="insight-box" style="margin-top: 1.5em; text-align: left;">
+    도메인은 이미지에서 텍스트로 바뀌지만, 오늘 배운 <strong>Residual Connection이 Transformer 안에 그대로</strong> 들어가 있습니다 — LayerNorm(x + Sublayer(x)) 구조가 H(x) = F(x) + x와 정확히 같은 패턴. 깊은 네트워크의 학습 가능성을 보장하는 핵심 부품은 도메인을 가리지 않습니다.
+  </div>
+  <aside class="notes">
+    이미지에서 텍스트로 도메인 전환. RNN→LSTM→Attention 진화가 6주차 Transformer의 직접적 전신. 흥미로운 연결: 오늘 ResNet의 Residual Connection이 Transformer의 LayerNorm(x + Sublayer(x))에 그대로 들어 있음 — 같은 수식 패턴이 다른 도메인에서 재등장.
+  </aside>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    controls: true,
+    progress: true,
+    history: true,
+    center: false,
+    transition: 'slide',
+    plugins: [ RevealNotes, RevealMarkdown, RevealMath.KaTeX ],
+  });
+</script>
+</body>
+</html>

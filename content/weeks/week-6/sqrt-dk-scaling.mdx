@@ -1,0 +1,279 @@
+---
+title: "[선택] √dk 스케일링 — 작은 나눗셈 하나가 학습을 살린다"
+week: 6
+slug: sqrt-dk-scaling
+topic_id: w6-scaling
+depth: standard
+prerequisites: [w6-transformer, w2-activation]
+---
+
+## 이 토픽을 공부하는 이유
+
+[Transformer 구조](/week/6/transformer)에서 우리는 Self-Attention의 핵심 공식을 만났다.
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V
+$$
+
+이 식에서 가장 눈에 띄지 않으면서 가장 자주 무시되는 부분이 분모의 $\sqrt{d_k}$다. 강의를 들을 때는 "그냥 정규화 상수겠지" 하고 넘어가기 쉽다. 하지만 이 작은 나눗셈을 빼면 Transformer는 거의 학습되지 않는다. 손실이 첫 step부터 폭발하거나, 한 단어에만 100% 집중하는 attention이 만들어져 모델이 멍해진다.
+
+이번 토픽에서는 왜 정확히 $\sqrt{d_k}$인지, 다른 값(예: $d_k$, $d_k^2$)은 왜 안 되는지, 그리고 2024–2026 최신 모델들이 이 스케일링을 어떻게 발전시켰는지 끝까지 따라가본다. 수학이 조금 무겁지만, 공식의 형태를 한 번만 손으로 따라가보면 다시는 잊을 수 없다.
+
+<Cite id="attention2017" />
+
+---
+
+## 문제: 차원이 커지면 무슨 일이 생길까
+
+### 상황: Q와 K는 그냥 벡터 두 개
+
+<Term id="self-attention">Self-Attention</Term>(같은 시퀀스 안의 단어들끼리 서로의 관계를 계산하는 메커니즘)에서 우리는 두 벡터의 <Term id="attention-score">Attention Score</Term>(두 벡터가 얼마나 관련 있는지를 나타내는 숫자)를 내적으로 계산한다.
+
+$$
+\text{score}(q, k) = q \cdot k = \sum_{i=1}^{d_k} q_i \, k_i
+$$
+
+여기서 $q$는 어떤 단어의 Query 벡터, $k$는 다른 단어의 Key 벡터, $d_k$는 그 벡터들의 차원(보통 32, 64, 128)이다.
+
+### 직관적 비유: 차원이 커지면 "총합"이 커진다
+
+벡터가 8차원이면 우리는 8개 숫자를 곱해서 더한다. 64차원이면 64개. 만약 각 항이 평균적으로 ±1 정도의 크기라면, 64개를 더하면 더 큰 값이 나오는 것이 자연스럽다. 차원이 커지면 내적의 "원자재"가 많아지므로 결과가 커진다.
+
+주사위 비유로 생각해보자. 주사위 1개를 굴리면 결과는 1~6 사이. 주사위 64개를 굴려 모두 더하면 평균은 224 근처지만, 그 분산도 64배 커진다. 같은 원리로 고차원 내적은 저차원 내적보다 훨씬 넓게 흩어진다.
+
+### 수치 예시
+
+랜덤하게 만든 $q$, $k$ 벡터의 내적을 시뮬레이션하면:
+
+| $d_k$ | $\text{Var}(q \cdot k)$ | $\text{sd}(q \cdot k)$ | 실제 내적 값 (예시) |
+|------:|------------------------:|-----------------------:|--------------------:|
+| 8     | 8                       | 2.83                   | -2.5, 1.7, 4.1      |
+| 64    | 64                      | 8.00                   | -10, 7, 15          |
+| 512   | 512                     | 22.6                   | -40, 28, 55         |
+
+차원이 8에서 64로 8배 커지면 표준편차는 약 $\sqrt{8} \approx 2.83$배 커진다. 즉 내적의 분포가 점점 양 극단으로 흩어진다.
+
+![차원 dk가 8/64/512일 때 Q·K^T 내적 분포 히스토그램. 스케일링 전에는 표준편차가 √dk에 비례해 폭발하지만 √dk로 나누면 차원 무관하게 분산이 1로 유지되는 시각화](/diagrams/week-6/sqrt-dk-scaling-1.png)
+*차원이 커질수록 내적의 표준편차가 √dk에 비례해 커진다. 스케일링 후에는 분포가 일정하게 유지된다.*
+
+### 한계: 큰 값이 softmax에 들어가면
+
+이 큰 값들이 다음 단계의 softmax 입력으로 들어간다. 그리고 softmax는 큰 값에 대해 매우 민감하다 — 다음 섹션에서 그 이유를 본다.
+
+---
+
+## Softmax의 포화 — 큰 값이 위험한 이유
+
+### 시도: softmax 그대로 쓰면 안 될까
+
+<Term id="attention">Attention</Term>은 score들을 확률처럼 만들어야 한다. 즉 음수도 양수도 모두 0~1 사이 값으로, 그리고 합이 1이 되도록. 이 일을 해주는 함수가 softmax다.
+
+$$
+\text{softmax}(x)_i = \frac{e^{x_i}}{\sum_{j=1}^{n} e^{x_j}}
+$$
+
+여기서 $e^{x_i}$는 자연지수 함수로, $x_i$가 커지면 폭발적으로 증가한다 ($e^{10} \approx 22000$, $e^{20} \approx 4.8 \times 10^8$).
+
+### 한계 ①: 한 값이 다른 값보다 약간만 커도 결과가 거의 one-hot
+
+세 score $[1, 2, 3]$을 softmax에 넣으면:
+
+$$
+\text{softmax}([1, 2, 3]) \approx [0.09, 0.24, 0.67]
+$$
+
+세 값이 골고루 분포한다. 이번에는 score를 10배로 키워서 $[10, 20, 30]$을 넣어보자:
+
+$$
+\text{softmax}([10, 20, 30]) \approx [2 \times 10^{-9},\ 4.5 \times 10^{-5},\ 0.99995]
+$$
+
+세 번째 값에 거의 100% 확률이 몰린다. 이 모양을 "sharp" 또는 "포화(saturated)"라고 부른다.
+
+### 한계 ②: 미분이 0에 수렴 (기울기 소실)
+
+학습이 일어나려면 가중치를 어떻게 업데이트할지 알려주는 <Term id="loss-function">기울기</Term>가 필요하다. softmax의 미분은 다음과 같다:
+
+$$
+\frac{\partial \, \text{softmax}_i(x)}{\partial x_j} = \text{softmax}_i \cdot (\delta_{ij} - \text{softmax}_j)
+$$
+
+여기서 $\delta_{ij}$는 Kronecker delta(i와 j가 같으면 1, 다르면 0). 직관적으로 보면 sigmoid의 기울기 $\sigma(1 - \sigma)$와 같은 형태다 — 출력이 0이나 1에 가까워지면 미분이 0에 수렴한다.
+
+방금 예시에서 세 번째 출력이 0.99995였다면:
+
+$$
+\frac{\partial \text{softmax}_3}{\partial x_3} = 0.99995 \times (1 - 0.99995) \approx 5 \times 10^{-5}
+$$
+
+기울기가 거의 사라진다. 역전파가 이런 zero gradient를 만나면 그 위에 있는 모든 가중치가 학습되지 않는다 — <Term id="vanishing-gradient">기울기 소실(vanishing gradient)</Term>(학습 신호가 너무 작아져서 가중치가 거의 업데이트되지 않는 현상)이다.
+
+![Softmax 포화 그래프. x축은 한 로짓 값(0~30), y축은 (a) softmax 출력값과 (b) ∂softmax/∂x 미분값. 입력이 커질수록 출력은 1로 포화하고 미분은 0에 수렴](/diagrams/week-6/sqrt-dk-scaling-2.png)
+*입력이 커질수록 softmax 출력은 1에 포화하고 그 미분은 0으로 수렴한다. 기울기가 사라지면 학습이 멈춘다.*
+
+### 비유: 너무 자신만만한 모델은 못 배운다
+
+사람도 마찬가지다. "내가 100% 옳다"고 확신하는 사람에게 "너 틀렸다"고 말해도 받아들이지 않는다. 모델이 한 단어에 99.99% 확률을 주면 "사실은 다른 단어였어"라는 학습 신호를 거의 받지 못한다. softmax 포화는 모델을 "고집불통"으로 만든다.
+
+<Cite id="goodfellow2016" />
+
+---
+
+## 해결: $\sqrt{d_k}$로 나누기
+
+### 아이디어: 입력의 분산을 차원에 무관하게 1로
+
+문제의 원인은 분명하다 — 차원 $d_k$가 커질수록 내적 분산이 그만큼 커진다. 그렇다면 분산을 항상 1로 유지하면 된다.
+
+$$
+\text{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{\text{Var}(q \cdot k)}{(\sqrt{d_k})^2} = \frac{d_k}{d_k} = 1
+$$
+
+차원이 8이든 64든 512든 똑같이 분산 1짜리 분포가 softmax로 들어간다. softmax는 "적당한 entropy"를 가진 분포를 출력하고, 학습 초기부터 기울기가 살아 있다.
+
+### 그래서 공식이 이렇게 된다
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V
+$$
+
+이것이 <Term id="scaled-dot-product">Scaled Dot-Product Attention</Term>이다. Vaswani 2017의 footnote 4에 짧게 적혀 있다 — "for large values of $d_k$, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients."
+
+| 비교 항목 | 스케일링 없음 | $\sqrt{d_k}$ 스케일링 |
+|-----------|--------------|----------------------|
+| 내적 분산 | $d_k$ (차원에 비례) | 1 (차원 무관) |
+| Softmax 분포 | sharp, 거의 one-hot | 부드럽게 퍼짐 |
+| 기울기 | 0에 수렴 (소실) | 살아 있음 |
+| 학습 안정성 | 폭발/멈춤 | 안정 |
+
+<Cite id="attention2017" />
+
+### 현재 트렌드 — 그래도 여전히 스케일링은 살아있다
+
+PyTorch의 `torch.nn.functional.scaled_dot_product_attention`이 표준 API로 자리잡았고, FlashAttention(<Cite id="dao2022flashattention" />) 같은 IO-aware 구현체도 내부적으로 $\sqrt{d_k}$ 스케일링을 그대로 사용한다. 다만 FlashAttention은 추가로 "online softmax" 트릭을 더해 블록 단위로 max를 추적하며 $e^x$ 폭발을 막는다 — 수치 안정성의 두 번째 방어선이다.
+
+---
+
+## 수학적 정당화 — 왜 정확히 $\sqrt{d_k}$인가
+
+### 분산 유도 (한 번만 손으로 따라가보자)
+
+가정: $q, k \in \mathbb{R}^{d_k}$의 각 성분 $q_i, k_i$가 서로 독립이고 평균 0, 분산 1.
+
+내적은 이렇게 풀어 쓸 수 있다:
+
+$$
+q \cdot k = \sum_{i=1}^{d_k} q_i \, k_i
+$$
+
+#### Step 1: 한 항의 평균과 분산
+
+$q_i$와 $k_i$가 독립이므로:
+
+$$
+\mathbb{E}[q_i \, k_i] = \mathbb{E}[q_i] \cdot \mathbb{E}[k_i] = 0 \cdot 0 = 0
+$$
+
+분산은 (평균이 0이므로):
+
+$$
+\text{Var}(q_i \, k_i) = \mathbb{E}[(q_i k_i)^2] = \mathbb{E}[q_i^2] \cdot \mathbb{E}[k_i^2] = 1 \cdot 1 = 1
+$$
+
+#### Step 2: 합의 분산
+
+서로 독립인 변수들의 합의 분산은 분산의 합이다:
+
+$$
+\text{Var}(q \cdot k) = \sum_{i=1}^{d_k} \text{Var}(q_i k_i) = \sum_{i=1}^{d_k} 1 = d_k
+$$
+
+따라서 표준편차는 $\sqrt{d_k}$.
+
+#### Step 3: $\sqrt{d_k}$로 나누면 분산이 1
+
+$$
+\text{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{1}{d_k} \cdot d_k = 1
+$$
+
+차원에 무관하게 정확히 1로 정규화된다.
+
+![분산 유도 다이어그램 — Q와 K가 i.i.d. 평균0 분산1일 때 dot product q·k = Σ q_i k_i의 분산이 dk가 되는 과정](/diagrams/week-6/sqrt-dk-scaling-3.png)
+*각 항의 분산 1이 dk번 더해지므로 합의 분산은 dk. 따라서 √dk로 나누면 정확히 분산 1로 돌아온다.*
+
+### 왜 $d_k$나 $d_k^2$는 안 되나
+
+| 스케일러 | 분산 결과 | 문제 |
+|----------|-----------|------|
+| 없음 | $d_k$ | 너무 커서 softmax 포화 |
+| $\sqrt{d_k}$ | $1$ | 정확함 |
+| $d_k$ | $1/d_k$ | 너무 작아서 모든 score가 비슷해지고 softmax가 균일분포 출력 → 정보 없음 |
+| $d_k^2$ | $1/d_k^3$ | 더 심각하게 작음 |
+
+직관: 분산을 1로 맞추는 것이 목표인데, $d_k$로 나누면 분산이 $1/d_k$로 너무 작아진다. 내적 결과가 거의 0 근처에만 모여 있으면 모든 단어에 거의 같은 attention이 분배되어 모델이 어떤 단어가 중요한지 구별하지 못한다 — 정반대 방향의 실패다.
+
+### 가정의 한계 (실전과의 차이)
+
+분산 유도는 "Q와 K가 평균 0, 분산 1인 i.i.d."라는 강한 가정 위에 있다. 실제 학습 중 Q와 K는 LayerNorm을 통과하므로 이 가정에 가깝지만, 완전히 일치하지는 않는다. 그래서 $\sqrt{d_k}$가 모든 상황에 최적인 것은 아니며, 다음 섹션의 변형들이 이를 보완한다.
+
+---
+
+## 현재 트렌드 — QK Norm, Stable Attention
+
+### 왜 새로운 변형이 필요한가
+
+$\sqrt{d_k}$ 스케일링은 표준이지만 두 가지 한계가 있다:
+
+1. **고정 temperature**: $\sqrt{d_k}$는 학습 중 절대 변하지 않는다. 그러나 학습 후반부 또는 긴 문맥에서는 다른 값이 더 좋을 수 있다.
+2. **i.i.d. 가정 위반**: 실전에서 Q, K의 성분은 완전히 독립이 아니며 분포도 표준정규에서 벗어난다 — 특히 outlier가 있으면 분산 가정이 깨진다.
+
+### 변형 ① QK Norm — Q와 K를 미리 정규화
+
+Henry et al. 2020 ("Query-Key Normalization for Transformers")은 내적 직전에 Q와 K를 L2 정규화한 후 학습 가능한 스칼라 $\gamma$로 곱하는 방법을 제안했다.
+
+$$
+\hat{q} = \frac{q}{\|q\|_2}, \quad \hat{k} = \frac{k}{\|k\|_2}, \quad \text{score} = \gamma \cdot (\hat{q} \cdot \hat{k})
+$$
+
+정규화된 두 벡터의 내적은 cosine similarity로, 항상 $[-1, 1]$ 범위 안에 있다. $\sqrt{d_k}$ 같은 통계 가정에 의존하지 않고 분포가 보장된다. $\gamma$는 학습으로 적절한 temperature를 찾아낸다.
+
+### 변형 ② ViT-22B와 Chameleon — 초대규모 모델의 안정성
+
+Google의 ViT-22B (Dehghani et al. 2023, "Scaling Vision Transformers to 22 Billion Parameters")는 220억 파라미터 Vision Transformer로, 학습 초기에 attention logit이 폭발하는 현상을 QK Norm으로 잡았다. 2024–2025년의 Meta Chameleon, Llama 3 등 다수 대형 모델이 비슷한 변형을 채택했다. 모델이 클수록 $\sqrt{d_k}$만으로는 부족하다는 신호다.
+
+### 변형 ③ Focal Attention과 Scalable Softmax (2025)
+
+2025년 들어 등장한 Focal Attention은 $\sqrt{d_k}$ 대신 학습 가능한 temperature $\tau$를 도입해, 모델이 스스로 "얼마나 sharp할지"를 결정한다. Scalable Softmax는 시퀀스 길이 $n$에 따라 temperature를 동적으로 조정해 긴 컨텍스트에서도 attention이 over-diffuse하지 않도록 한다.
+
+### 변형 ④ FlashAttention — 수치 안정성의 다른 축
+
+<Term id="flash-attention">FlashAttention</Term>(<Cite id="dao2022flashattention" />)은 스케일링 자체를 바꾸진 않지만, 같은 식을 수치적으로 더 안전하게 계산한다. 핵심은 "online softmax" — 각 블록을 처리할 때마다 그동안 본 max 값 $m$을 추적해 $e^{x - m}$ 형태로 계산함으로써 $e^{20}$, $e^{30}$ 같은 폭발적 지수를 회피한다. 이는 $\sqrt{d_k}$ 스케일링과는 독립적인 두 번째 안전장치다.
+
+| 기법 | 핵심 아이디어 | 도입 시점 |
+|------|--------------|-----------|
+| $\sqrt{d_k}$ scaling | 분산 정규화 | 2017 (Vaswani) |
+| QK Norm | L2 정규화 + 학습 가능 γ | 2020 (Henry) |
+| QKV Norm | V도 정규화 | 2024 |
+| Focal Attention | 학습 가능 τ | 2025 |
+| Scalable Softmax | 길이 적응 temperature | 2024–2025 |
+| FlashAttention online softmax | 수치 안정성 | 2022 (Dao) |
+
+---
+
+## 정리: 다음 단계로
+
+### 핵심 한 줄 요약
+
+$Q \cdot K^\top$의 분산이 차원 $d_k$에 비례해 커지므로, $\sqrt{d_k}$로 나눠 분산을 1로 정규화해야 softmax가 포화하지 않고 기울기가 살아 있다.
+
+### 세 가지 핵심을 다시 짚으면
+
+1. **문제**: 차원이 크면 내적 표준편차가 $\sqrt{d_k}$만큼 커진다.
+2. **결과**: 큰 값이 softmax에 들어가면 출력은 거의 one-hot, 미분은 거의 0 → 학습 멈춤.
+3. **해결**: $\sqrt{d_k}$로 나눠 분산을 1로 유지. 정확한 값은 i.i.d. 가정 하의 분산 계산에서 나온다.
+
+### 다음 토픽으로
+
+이 토픽은 [Transformer 구조](/week/6/transformer)에서 만난 한 줄짜리 디테일을 끝까지 파헤친 것이다. 비슷한 방식으로 우리는 다음 두 토픽에서 또 다른 디테일들을 만난다 — [FFN · Residual · LayerNorm](/week/6/ffn-residual)에서는 "왜 attention 다음에 FFN이 오는가"를, [BERT vs GPT](/week/6/bert-gpt)에서는 "같은 Transformer가 왜 둘로 갈라졌는가"를 본다. $\sqrt{d_k}$처럼 작은 디테일이 학습 안정성을 좌우하듯, 작은 구조 차이가 모델의 능력을 갈라놓는다.
+
+또한 [활성화 함수 · 손실 함수](/week/2/activation-loss)에서 배운 sigmoid 포화 문제와 ReLU의 등장은 여기서 본 softmax 포화와 정확히 같은 패턴이다 — "함수의 미분이 죽으면 학습도 죽는다"는 딥러닝의 영원한 주제.

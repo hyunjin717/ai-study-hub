@@ -1,0 +1,330 @@
+## 이 토픽을 공부하는 이유
+
+[3주차의 CNN](/week/3/cnn)에서 우리는 이미지에 라벨 1개를 붙이는 분류기를 만들었다.
+[4주차의 ResNet](/week/4/resnet)으로 이 분류기는 100층, 152층까지 깊어졌고, [Object Detection](/week/4/object-detection)에 와서는 이미지 안에 *여러 개*의 박스 + 라벨을 출력할 수 있게 되었다.
+하지만 자율주행차가 도로에 정지하기 직전 마주하는 질문은 더 까다롭다 — **"저 차의 정확한 윤곽이 어디까지인가? 어디부터가 도로이고, 어디부터가 보행자인가?"** 박스 하나로는 답할 수 없다.
+
+세그멘테이션(<Term id="segmentation">Segmentation</Term>)은 이미지를 **픽셀 단위**로 분류하는 작업이다.
+의료 영상에서 종양의 정확한 경계, 위성 사진에서 건물 영역, 영상 편집 앱의 배경 분리 — 실세계 응용 대부분은 박스가 아니라 픽셀 마스크를 요구한다.
+이 토픽에서는 (1) 분류 → Detection → Segmentation의 정보량 점진 증가가 무엇을 의미하는지, (2) FCN과 U-Net이 어떻게 이 문제를 풀었는지, (3) Mask R-CNN이 Detection과 Segmentation을 어떻게 통합했는지, (4) SAM·Mask2Former가 어떻게 segmentation을 *foundation model* 시대로 진입시켰는지를 다룬다.
+<Cite id="cs231n" />
+
+---
+
+## 분류 vs Detection vs Segmentation — 정보량의 점진적 증가
+
+### 문제: "이미지에 라벨 1개, 혹은 박스 N개로는 부족한 응용이 있다"
+
+같은 도로 사진을 세 가지 방식으로 처리할 수 있다.
+
+- **Classification**: "이 사진은 도시 거리 (urban-street)이다." 라벨 1개.
+- **Detection**: "여기에 차 박스 1개, 저기에 사람 박스 2개, 저기에 신호등 박스 1개." 박스 N개.
+- **Segmentation**: "이 픽셀은 차, 저 픽셀은 도로, 저 픽셀은 보행자, 저 픽셀은 하늘…" 픽셀마다 라벨.
+
+자율주행에서 "사람 박스가 있다"만 알고 끝낼 수는 없다.
+박스 안에서 사람의 *정확한 윤곽*이 어디까지인지 알아야 차가 그 사람을 피해 지나갈 충분한 여유가 있는지 계산할 수 있다.
+의료 영상에서도 "종양 박스가 있다"는 걸로는 수술 계획을 세울 수 없고, 종양의 정확한 경계가 필요하다.
+
+### 시도: "박스 안의 픽셀이 모두 객체"라고 가정해보자
+
+가장 단순한 근사는 박스 안 모든 픽셀을 객체로, 밖은 배경으로 처리하는 것이다.
+하지만 자동차 박스 안에는 도로 픽셀, 차 뒤로 보이는 건물 픽셀, 차 유리 너머의 운전자 픽셀이 섞여 있다.
+박스는 사각형이라 객체 모양과 거의 일치하지 않는다 — 사람이 팔을 벌리고 있으면 박스 안 절반은 배경이다.
+
+### 한계와 해결: 출력 차원 자체를 바꾸자
+
+세 작업의 출력 차원을 비교해보면 차이가 명확하다.
+
+| 작업 | 출력 형태 | 정보량 | 대표 모델 | 평가 지표 |
+|------|----------|--------|-----------|----------|
+| Classification | 클래스 1개 (스칼라) | 가장 적음 | <Term id="resnet">ResNet</Term>, ViT (Vision Transformer) | Top-1 Accuracy |
+| Detection | 박스 N개 + 클래스 (가변 길이) | 중간 | Faster R-CNN, YOLO | mAP |
+| Semantic Seg. | $H \times W$ 클래스 맵 | 많음 | FCN, U-Net | mIoU |
+| Instance Seg. | 픽셀마다 클래스 + 인스턴스 ID | 매우 많음 | Mask R-CNN | Mask AP |
+| Panoptic Seg. | Semantic + Instance 통합 | 가장 많음 | Mask2Former | PQ |
+
+여기서 $H \times W$는 이미지의 세로·가로 픽셀 수를 의미한다.
+출력이 단일 라벨에서 박스 좌표 리스트로, 다시 입력 이미지와 같은 크기의 2차원 라벨 맵으로 *차원 자체가* 늘어난다.
+모델 구조도 그에 맞춰 진화해야 한다.
+
+![같은 도로 이미지에 대한 분류/Detection/Semantic Seg./Instance Seg. 결과 4분할 비교 — 라벨 1개 → 박스들 → 컬러 마스크 → 인스턴스별 컬러 마스크](/diagrams/week-4/segmentation-1.png)
+
+### 트렌드: Semantic vs Instance vs Panoptic의 분화
+
+Semantic Segmentation은 "같은 클래스의 다른 인스턴스를 구분하지 않는다."
+사진에 사람이 다섯 명 있어도 모두 똑같이 "사람" 픽셀로 칠한다.
+Instance Segmentation은 사람1·사람2·사람3을 각각 다른 색으로 분리한다.
+Panoptic Segmentation은 더 나아가 "셀 수 있는 객체(thing — 사람·차·자전거)"는 인스턴스로, "셀 수 없는 영역(stuff — 도로·하늘·잔디)"은 semantic으로 통합 처리한다.
+이 셋은 오랫동안 별도 모델로 다뤄졌지만, 2022년 Mask2Former가 하나의 구조로 통합한다 (뒤에서 다룸).
+
+---
+
+## Semantic Segmentation: FCN — 분류 모델을 픽셀 분류기로
+
+### 문제: "픽셀마다 분류 모델을 한 번씩 돌리면 어떨까?"
+
+가장 순진한 발상은 이렇다 — 224×224 이미지의 각 픽셀 주변에서 작은 패치(예: 32×32)를 잘라내고, 그 패치를 분류 모델(예: VGG)에 넣어 중심 픽셀의 클래스를 예측하자.
+이를 모든 픽셀에 대해 반복하면 픽셀 단위 라벨 맵을 얻는다.
+
+문제는 **속도**다.
+224×224 = 50,176번 분류 모델을 돌려야 한다.
+한 장의 추론에 1시간이 걸리고, 인접 픽셀끼리 거의 같은 컨텍스트를 보는데도 매번 처음부터 합성곱을 다시 계산하는 낭비도 크다.
+또 분류 모델의 출력은 1차원 라벨인데, 우리가 원하는 건 *2차원 마스크*다.
+
+### 시도 (FCN, 2015): "FC 층을 1×1 Conv로 바꾸면, 출력이 2D feature map이 된다"
+
+Long, Shelhamer, Darrell (CVPR 2015)의 **FCN(Fully Convolutional Network)** 은 발상의 전환을 제안한다.
+<Cite id="long2015fcn" />
+
+VGG 같은 분류 모델은 마지막에 Fully Connected (FC, 완전 연결) 층이 있다.
+FC 층은 입력이 정확히 정해진 크기여야 작동한다 — 그래서 분류 모델은 224×224로 입력을 강제한다.
+**핵심 통찰: FC 층은 사실 1×1 합성곱과 수학적으로 동등하다.**
+
+VGG 마지막 FC 두 개를 1×1 Convolution으로 교체하면:
+
+1. **입력 크기에 무관해진다** — 500×500을 넣으면 500×500 (실제로는 다운샘플 후) feature map이 출력된다.
+2. **출력이 2D heatmap이 된다** — "이 위치는 0.92의 확률로 고양이"라는 점수가 픽셀마다 나온다.
+3. **ImageNet pretrained 가중치를 그대로 재활용 가능** — 분류용 VGG 가중치를 segmentation 모델 초기값으로.
+
+수학적으로 FCN의 출력은 입력 이미지를 $f$ 픽셀씩 다운샘플한 점수 맵이다 ($f$는 stride의 누적 곱, VGG에선 32):
+
+$$
+P_{\text{logits}} \in \mathbb{R}^{H/f \times W/f \times C}
+$$
+
+여기서 $H, W$는 입력 이미지 크기, $C$는 클래스 수.
+즉 224×224 입력은 7×7×$C$의 작은 점수 맵을 만든다.
+이걸 다시 224×224로 키워야 픽셀 단위 라벨이 된다.
+
+![FCN 구조도 — VGG backbone → 1x1 Conv (FC 대체) → Transposed Conv 업샘플링 → H×W×C 출력](/diagrams/week-4/segmentation-2.png)
+
+### 한계: "7×7로 줄어든 정보를 224×224로 복원하면 거칠다"
+
+업샘플링(upsampling — 작은 feature map을 큰 feature map으로 키우는 연산. 다운샘플링의 반대)은 보통 <Term id="transposed-conv">Transposed Convolution</Term>(역합성곱 — 일반 conv가 큰 입력을 작은 출력으로 줄이는 거라면, 이건 작은 입력을 큰 출력으로 펼치는 학습 가능한 업샘플링. *학습 가능한 확대 도구*라고 생각하면 된다)으로 수행한다.
+하지만 7×7에서 224×224로 32배 한 번에 키우면 결과 마스크의 경계가 매우 거칠다.
+**깊은 층은 의미는 잘 알지만 위치 정확도를 잃는다** — 다운샘플링을 거치면서 "고양이가 어디 있는지"는 알지만 "고양이의 정확한 윤곽"은 못 짚는다.
+
+FCN 논문은 이 문제를 부분적으로 해결하기 위해 FCN-16s, FCN-8s 변형을 제시한다.
+중간 층 feature와 깊은 층 feature를 합쳐 디테일을 보강하는 방식이다.
+하지만 여전히 한계가 있었고, 같은 해 더 깔끔한 해결책이 의료 영상 분야에서 나온다.
+
+### 트렌드: DeepLab의 Atrous Convolution
+
+해상도 손실을 다른 방식으로 풀려는 시도가 DeepLab 시리즈다 (Chen et al.).
+<Cite id="chen2017deeplab" />
+
+Atrous Convolution(또는 dilated convolution — *구멍 뚫린 합성곱*. 필터 원소들 사이에 일정 간격(dilation)을 두어 한 번에 보는 영역(receptive field — 한 출력 픽셀이 입력 이미지의 몇 픽셀 영역에 영향받는지)을 키우면서도 stride는 1로 유지해 해상도 손실을 막는다)을 사용하면 다운샘플링 없이 큰 영역을 볼 수 있다.
+DeepLab v3+는 여기에 atrous spatial pyramid pooling (ASPP, 여러 스케일의 atrous conv를 병렬로 적용)을 더해 자율주행 데이터셋(Cityscapes) 등에서 강력한 성능을 보였다.
+
+---
+
+## U-Net — 인코더-디코더 + Skip Connection
+
+### 문제: "FCN의 거친 경계를 어떻게 살릴까? 게다가 의료 영상은 데이터가 매우 적다"
+
+Ronneberger, Fischer, Brox (MICCAI 2015) — 같은 해 5월, 독일 프라이부르크 대학 팀이 다른 각도에서 답을 낸다.
+<Cite id="ronneberger2015unet" />
+
+이들이 마주한 도전은 두 겹이었다.
+
+1. **세포 경계 정확도** — 의료 영상에서 세포가 서로 닿아 있을 때 *정확한 경계*가 진단·연구의 전부다.
+2. **데이터 부족** — ISBI 챌린지 학습 데이터는 단 30장. ImageNet의 1,400만 장과 비교 불가.
+
+### 시도: "인코더 다운샘플링 + 디코더 업샘플링의 대칭 구조"
+
+U-Net의 이름은 모델 구조를 그리면 알파벳 U처럼 생겼기 때문이다.
+
+- **Contracting path (인코더 — 정보를 압축하며 추상화하는 앞부분)**: 3×3 Conv 두 번 + ReLU + 2×2 MaxPool. 한 단계마다 해상도는 절반(다운샘플링 — 이미지를 작게 줄이는 것), 채널은 두 배. U자의 왼쪽 내려가는 부분.
+- **Bottleneck (U의 바닥)**: 가장 작은 해상도, 가장 추상적인 특징.
+- **Expanding path (디코더 — 압축된 정보를 다시 펼쳐 픽셀 단위 마스크를 만드는 뒷부분)**: Up-conv (transposed conv 또는 bilinear up + 1×1 conv)로 해상도 두 배(업샘플링), 채널 절반. U자의 오른쪽 올라가는 부분.
+
+여기까지만 보면 FCN의 단순 업샘플링과 다를 게 없다.
+**U-Net의 진짜 무기는 Skip Connection이다.**
+
+### 해결: "각 해상도에서 인코더 → 디코더로 다리를 놓는다"
+
+디코더의 각 해상도 단계에서, 인코더의 같은 해상도 feature map을 *concatenate*(채널 차원으로 이어 붙이기) 한다.
+
+$$
+x_{\text{decoder}}^{(\ell)} = \text{Conv}\Big( \text{Up}(x_{\text{decoder}}^{(\ell+1)}) \;\Vert\; x_{\text{encoder}}^{(\ell)} \Big)
+$$
+
+여기서 $\Vert$는 채널 차원으로 이어 붙이기(concatenation), $\text{Up}(\cdot)$은 transposed conv 업샘플링, $\ell$은 해상도 레벨이다.
+
+왜 이게 잘 작동하는가?
+
+| 인코더 위치 | 정보 종류 |
+|------------|----------|
+| 깊은 층 (작은 해상도) | "이게 무엇인가" — 의미적·추상적 정보 |
+| 얕은 층 (큰 해상도) | "어디 있는가, 경계가 어디인가" — 위치적·디테일 정보 |
+
+분류 모델은 깊은 층 정보만 쓰면 된다.
+하지만 segmentation은 *둘 다* 필요하다.
+Skip Connection이 둘을 합쳐준다.
+
+![U-Net 아키텍처 — 인코더(왼쪽) ↓ Bottleneck ↑ 디코더(오른쪽), 각 해상도에서 가로 화살표(skip)가 인코더에서 디코더로](/diagrams/week-4/segmentation-3.png)
+
+### ResNet의 Skip과 같은 원리다
+
+[ResNet의 잔차 연결](/week/4/resnet)에서는 skip이 *같은 해상도*의 입력을 출력에 더하는 용도였다 — 학습 안정화 (기울기 소실 방지) 목적.
+U-Net의 skip은 *다른 해상도*의 인코더 정보를 디코더에 합치는 용도다 — 멀티스케일 정보 결합 목적.
+용도는 다르지만 **"중간 단계를 건너뛰어 정보를 직접 전달한다"** 는 본질은 동일하다.
+한 번 발견된 좋은 아이디어가 다른 문제로 이식되는 좋은 예다.
+
+### 트렌드: 의료 영상 사실상 표준
+
+U-Net 논문은 인용 9만+회 (2026 기준), 인공지능 논문 중 손꼽히는 영향력이다.
+nnU-Net (2018)은 데이터셋만 주면 자동으로 U-Net 변형을 튜닝해주는 프레임워크로, 수십 개 의료 챌린지에서 우승했다.
+3D U-Net, Attention U-Net, U-Net++ 등 변형도 다수다.
+<Cite id="cs231n" />
+
+---
+
+## Instance Segmentation: Mask R-CNN — Detection과 Segmentation을 통합
+
+### 문제: "Semantic Seg.는 같은 클래스의 다른 인스턴스를 구분 못 한다"
+
+거리 사진에 사람이 다섯 명 있다.
+Semantic Seg.는 다섯 명을 모두 똑같이 "사람" 색으로 칠한다 — 마스크는 정확하지만, 사람들이 겹쳐 있으면 어디부터 어디까지가 한 명인지 모른다.
+자율주행에서는 "사람 5명이 각자 어디 있는가"가 핵심 정보다.
+
+### 시도: "Detection으로 박스를 먼저 찾고, 박스 안에서 마스크를 그리자"
+
+He, Gkioxari, Dollár, Girshick의 **Mask R-CNN** (ICCV 2017, Best Paper)은 이 직관을 그대로 구현한다.
+<Cite id="he2017maskrcnn" />
+
+기반 모델은 [Faster R-CNN](/week/4/object-detection) — 2-stage detector로, 먼저 RPN(Region Proposal Network)이 후보 박스를 제안하고, 그 박스마다 클래스 분류 + 박스 좌표 미세조정 head가 동작한다.
+Mask R-CNN은 여기에 **세 번째 head — 박스 안 픽셀 마스크 예측 head**를 병렬로 추가한다.
+
+마스크 head는 작은 FCN이다. 입력은 RoI(관심 영역)에서 추출한 작은 feature map (보통 14×14), 출력은 클래스마다 28×28 binary 마스크.
+- 박스 head: "이 박스 안은 사람" (클래스 분류)
+- 마스크 head: "박스 안에서 사람 픽셀은 이 28×28 모양"
+
+### 한계: "RoI Pooling의 양자화 오차로 마스크가 어긋난다"
+
+Faster R-CNN은 RoI Pooling으로 각 박스 영역을 고정 크기 feature map으로 추출한다.
+이 과정에서 픽셀 좌표를 정수로 반올림(양자화 — 연속값을 이산값으로 깎아내는 것)한다.
+분류·박스 회귀에서는 이 오차가 큰 문제가 아니지만, *픽셀 단위 마스크* 예측에서는 한두 픽셀 오차가 마스크 경계를 망가뜨린다.
+
+### 해결: "RoI Align — 양자화 없이 정확하게 추출"
+
+Mask R-CNN의 두 번째 핵심 기여는 **RoI Align**이다.
+- RoI Pooling: 좌표를 반올림 → 양자화 오차.
+- RoI Align: 좌표를 그대로 두고 **bilinear interpolation**(주변 4픽셀의 가중평균으로 임의 위치 값을 보간)으로 feature를 뽑는다 → 양자화 없음.
+
+이 단순한 변경만으로 COCO 마스크 AP가 크게 개선되었고, Mask R-CNN은 이후 Instance Segmentation의 표준 baseline이 된다.
+
+| 항목 | Faster R-CNN (Detection) | Mask R-CNN (Inst. Seg.) |
+|------|--------------------------|-------------------------|
+| Head 구조 | 박스 + 클래스 (2개) | 박스 + 클래스 + **마스크 (3개)** |
+| RoI 추출 | RoI Pooling (양자화 O) | **RoI Align** (양자화 X) |
+| 출력 | 박스당 클래스 + 좌표 | 박스당 클래스 + 좌표 + 28×28 마스크 |
+
+### 트렌드: 키포인트로 확장, Detection과의 자연스러운 결합
+
+같은 구조에서 마스크 head를 keypoint head로 바꾸면 사람 자세 추정이 된다 (각 관절을 1픽셀 마스크로 예측).
+Mask R-CNN은 "Detection 위에 head를 더 얹는다"는 modular 설계의 모범 사례가 되었다.
+
+---
+
+## 현재 트렌드 (2022–2026): Mask2Former, SAM, SAM 2
+
+### 문제: "Semantic / Instance / Panoptic이 여전히 따로 모델링된다"
+
+지금까지 다룬 모델들을 정리해보자.
+
+- Semantic — FCN, U-Net, DeepLab (encoder-decoder류)
+- Instance — Mask R-CNN (detection 기반)
+- Panoptic — 둘을 외부에서 합치는 후처리
+
+연구·구현·튜닝이 세 갈래로 나뉘어 비효율적이다.
+2022년 이후 패러다임이 두 방향으로 크게 움직인다 — **(1) 통합 아키텍처**, **(2) Foundation Model**.
+
+### 시도 1: Mask2Former (CVPR 2022) — Query 기반 통합 프레임워크
+
+Cheng, Misra, Schwing, Kirillov, Girdhar (Meta AI)의 **Mask2Former**는 Semantic·Instance·Panoptic을 *동일한 모델 구조*로 푼다.
+<Cite id="cheng2022mask2former" />
+
+핵심 아이디어는 [Transformer](/week/6/transformer)의 query 메커니즘이다.
+$N$개의 학습 가능한 query 벡터가 각자 "내가 담당할 영역의 마스크 + 클래스"를 예측한다.
+- Semantic: 각 query가 클래스 1개를 담당.
+- Instance: 각 query가 인스턴스 1개를 담당.
+- Panoptic: query에 따라 thing/stuff 모두 처리.
+
+Masked Attention(예측 마스크 영역에만 cross-attention 제한)으로 수렴 속도와 정확도를 크게 개선한다.
+COCO panoptic 57.8 PQ, COCO instance 50.1 AP, ADE20K semantic 57.7 mIoU — 세 작업 모두 SOTA.
+"하나의 모델로 모든 segmentation"이 처음으로 현실이 되었다.
+
+### 시도 2: SAM (Meta AI, ICCV 2023) — Segmentation의 Foundation Model
+
+[CLIP](/week/4/transfer-learning)이 분류를 zero-shot 가능하게 만들었듯, SAM(Segment Anything Model)은 segmentation을 zero-shot 가능하게 만든다.
+<Cite id="kirillov2023sam" />
+
+규모가 압도적이다.
+- **SA-1B 데이터셋**: 1,100만 장 이미지 + **11억 개 마스크**. 기존 segmentation 데이터셋의 수백 배.
+- **데이터 엔진**: SAM이 라벨링을 보조 → 그 데이터로 SAM 재학습 → 다시 라벨링 보조 (3단계 부트스트랩).
+- **Promptable 인터페이스** (promptable — *프롬프트로 다룰 수 있는*, 즉 사용자의 즉석 입력으로 동작을 지정할 수 있다는 뜻): 점·박스·텍스트·기존 마스크를 프롬프트로 받아 마스크 출력. 사용자가 "여기"라고 클릭하면 그 객체 전체를 분할.
+- **Zero-shot 전이** (zero-shot — *0번 학습한 작업*에서도 작동한다는 뜻. 새 데이터셋에 대해 추가 학습 없이 그대로 적용): 27개 segmentation 데이터셋에서 *학습 없이도* 경쟁력 있는 성능.
+
+이 패러다임 변화의 의미는 크다.
+기존 모델은 "사전 정의된 클래스 N개"만 분할할 수 있었다 — 새 클래스를 추가하려면 데이터 라벨링부터 다시.
+**SAM은 "그때그때 프롬프트로 정의된 임의의 객체"를 분할**한다.
+영상 편집기에서 사용자가 인물을 한 번 클릭하면 인물만 잘려 나오는, 2024년 이후 흔해진 UX의 기반이 SAM 계열이다.
+
+![SAM 사용 예시 — 입력 이미지 + 사용자가 찍은 점/박스 프롬프트 → 출력 마스크. 점만 다른 곳에 찍어도 다른 객체가 분할됨을 보이는 3-4컷 그리드](/diagrams/week-4/segmentation-4.png)
+
+### 시도 3: SAM 2 (Meta AI, 2024) — 비디오로 확장
+
+Ravi et al.의 **SAM 2**는 SAM에 비디오 객체 추적 능력을 더한다.
+- **Streaming memory module**: 비디오 프레임을 한 장씩 처리하면서, 이전 프레임의 객체 정보를 메모리로 유지.
+- **SA-V 데이터셋**: 50,900개 비디오, 3,550만 마스크. 기존 비디오 segmentation의 약 50배.
+- **성능**: 이미지에서 SAM 1보다 **6배 빠르고 더 정확**. 비디오에서 3배 적은 인터랙션으로 동등 정확도.
+- **Apache 2.0 오픈소스**.
+
+이것은 단순 확장이 아니다 — 영상 편집·자율주행·로봇 비전이 모두 *비디오*를 다룬다는 점에서 실용적 임팩트가 매우 크다.
+
+### 평가 지표: IoU와 Dice
+
+세그멘테이션 모델을 평가할 때 두 가지 핵심 지표가 있다.
+
+**<Term id="iou">IoU</Term>(Intersection over Union)** — 예측 마스크 $A$와 정답 마스크 $B$의 겹친 정도.
+
+$$
+\text{IoU}(A, B) = \frac{|A \cap B|}{|A \cup B|}
+$$
+
+여기서 $|A \cap B|$는 두 영역이 *같이* 들어 있는 픽셀 수, $|A \cup B|$는 *둘 중 하나라도* 들어 있는 픽셀 수다.
+완전히 겹치면 1, 전혀 안 겹치면 0.
+
+**<Term id="dice-coefficient">Dice Coefficient</Term>** — 의료 영상의 표준 지표.
+
+$$
+\text{Dice}(A, B) = \frac{2|A \cap B|}{|A| + |B|}
+$$
+
+직관적으로 "두 영역이 얼마나 겹치는지를 0~1 사이 점수로 표현"한 값이다.
+1에 가까울수록 예측 마스크와 정답 마스크가 거의 일치, 0에 가까우면 거의 안 겹친다.
+분류의 F1 score와 수학적으로 동등하며, IoU와 비슷하지만 작은 객체에 더 민감하게 반응해 의료 영상(아주 작은 종양도 놓치면 안 되는 상황)에서 선호된다.
+
+### 트렌드 — 도메인 특화와 LLM 결합
+
+2024–2026 시점에 활발한 방향:
+
+1. **의료 도메인 특화** — MedSAM, SAM-Med2D 등. 자연 이미지로 학습한 SAM을 의료 영상에 적용하면 도메인 갭으로 정확도가 떨어진다 → 의료 데이터로 추가 fine-tune.
+2. **자연어 프롬프트** — "고양이를 분할해라" 같은 텍스트 명령으로 segmentation. Grounding SAM, LISA 등이 LLM과 SAM을 결합.
+3. **3D / 비디오 / 다중 모달** — SAM 2 이후 3D 의료 볼륨, 비디오 객체 추적, RGBD 데이터로의 확장이 활발.
+
+---
+
+## 정리: 다음 단계로
+
+세그멘테이션은 분류 → Detection → Segmentation으로 이어지는 **Vision AI 정보량 사다리의 마지막 칸**이다.
+- **FCN(2015)** 이 분류 모델의 FC를 1×1 Conv로 바꿔 픽셀 분류기로 재활용하는 길을 열었고,
+- **U-Net(2015)** 이 인코더-디코더 + Skip Connection으로 의미 정보와 위치 정보를 동시에 활용하는 표준 패턴을 만들었다 ([4주차 ResNet](/week/4/resnet)의 skip 아이디어와 본질적으로 같다).
+- **Mask R-CNN(2017)** 은 [Object Detection](/week/4/object-detection)에 마스크 head를 더해 인스턴스 단위 분할을 detection 파이프라인에 자연스럽게 통합했다.
+- **Mask2Former(2022)** 는 query 기반 [Transformer](/week/6/transformer)로 모든 segmentation 작업을 통합했고,
+- **SAM/SAM 2(2023–2024)** 는 11억 마스크 규모의 학습으로 segmentation을 [Foundation Model](/week/4/transfer-learning) 시대로 끌어올렸다.
+
+다음 [5주차의 텍스트 임베딩](/week/5/text-embedding)·[6주차의 Transformer](/week/6/transformer)에서 Vision의 이 흐름이 NLP와 어떻게 만나는지를 보게 된다.
+SAM·Mask2Former의 query/attention은 Transformer 그 자체이며, "프롬프트로 작업을 정의한다"는 발상은 GPT의 instruction tuning과 같은 뿌리에서 자라난 아이디어다.
+서로 다른 분야가 같은 구조로 수렴하는 — 이것이 2024–2026년 AI의 핵심 풍경이다.

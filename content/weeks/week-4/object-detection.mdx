@@ -1,0 +1,354 @@
+## 이 토픽을 공부하는 이유
+
+[4주차 ResNet](/week/4/resnet)에서 우리는 잔차 연결로 100층, 152층짜리 깊은 <Term id="cnn">CNN</Term>을 안정적으로 학습하는 방법을 배웠다.
+이어서 [Transfer Learning](/week/4/transfer-learning)에서는 <Term id="imagenet">ImageNet</Term>으로 사전학습된 <Term id="resnet">ResNet</Term>을 가져와 적은 데이터로도 새 작업을 풀 수 있게 됐다.
+즉, **'좋은 시각적 특징을 추출하는 백본(backbone — 모델에서 이미지의 일반적 특징을 뽑아내는 핵심 뼈대)'은 손에 쥐었다.**
+
+그러나 우리가 진짜 원하는 건 그 한 단계 위에 있다.
+이미지 분류는 "이 사진에 무엇이 있는가"에만 답한다 — 입력은 이미지 1장, 출력은 클래스 1개.
+하지만 자율주행 차량은 "전방 30m에 보행자, 좌측에 자전거, 신호등이 빨간색"을 동시에 알아야 한다.
+즉 **"이미지에 무엇이 있는가"뿐 아니라 "어디에 있는가"** 를 함께 답해야 한다.
+
+이 토픽에서는 이 작업 — Object Detection(객체 검출) — 이 왜 분류보다 본질적으로 어려운지, 2-Stage(R-CNN 계열)와 1-Stage(YOLO) 두 패러다임이 어떻게 갈라졌는지, 평가지표는 어떻게 정의되는지, 그리고 2024–2026년 시점의 DETR·Open-Vocabulary detection으로 흐름이 어떻게 다시 한번 바뀌고 있는지를 다룬다.
+<Cite id="cs231n" />
+
+---
+
+## 분류는 끝났다. 그러나 '어디에'가 남았다
+
+### 문제: "출력의 길이가 가변적이다"
+
+이미지 분류와 detection의 차이는 출력 형태에서 가장 분명하게 드러난다.
+
+| 작업 | 입력 | 출력 |
+|------|------|------|
+| Image Classification | 이미지 1장 | 클래스 라벨 1개 (예: "dog") — 길이 고정 |
+| Object Detection | 이미지 1장 | (박스1, 클래스1), (박스2, 클래스2), ... — **길이 가변** |
+
+분류 모델은 마지막 층에서 1,000차원 softmax(여러 점수를 0~1 사이 확률 분포로 바꾸는 함수) 벡터를 뱉으면 끝이다.
+하지만 detection은 한 이미지에 객체가 0개일 수도, 50개일 수도 있다.
+출력 길이가 데이터에 따라 다르다는 사실은 단순한 MLP(Multi-Layer Perceptron, 입력의 모든 뉴런이 다음 층의 모든 뉴런에 연결된 일반적인 완전연결 신경망)로는 풀 수 없다는 뜻이다.
+출력 차원을 미리 고정해야 하기 때문이다.
+
+게다가 박스 자체가 또 다른 문제를 던진다 — 분류는 "이 클래스인가 아닌가"라는 이산적인 결정이지만, 박스는 $(x_{\min}, y_{\min}, x_{\max}, y_{\max})$(박스의 왼쪽 위 꼭짓점과 오른쪽 아래 꼭짓점의 좌표) 같은 **연속적인 좌표 회귀(regression — 연속적인 숫자값을 예측하는 작업)** 까지 함께 풀어야 한다.
+즉 detection은 분류와 회귀를 동시에 푸는 작업이다.
+
+### 시도: "슬라이딩 윈도우 + 분류기를 모든 위치에서 돌린다"
+
+가장 자연스러운 첫 시도는 이미지 위에 작은 창(window)을 옮겨가며 매 위치에서 "여기에 객체가 있나?" 분류하는 것이다.
+
+문제는 **윈도우 크기와 종횡비(aspect ratio — 가로 대 세로의 비율)** 다.
+객체는 작을 수도(멀리 있는 사람), 클 수도(앞에 선 차) 있고, 가로로 길거나(트럭) 세로로 길 수도(서 있는 사람) 있다.
+$224 \times 224$ 이미지에서 윈도우 크기 5종류 × 종횡비 3종류 × 픽셀 단위 위치 ≈ **수만~수십만 개의 윈도우**를 모두 분류해야 한다.
+
+### 한계: "한 이미지에 수만 번 forward, 실용 불가"
+
+CNN 한 번 forward(신경망에 입력을 넣고 결과를 얻는 한 차례 계산)의 비용을 1ms로 잡아도, 윈도우 5만 개면 50초.
+실시간(30fps = 1초에 30 프레임 = 한 프레임당 33ms)은커녕 한 장 처리에 1분이 걸린다.
+명백히 비실용적이다.
+
+### 해결: "두 갈래의 길 — 후보를 줄이거나, 한 번에 끝내거나"
+
+연구자들은 두 방향으로 갈라졌다.
+
+1. **2-Stage (Region-based)**: 먼저 "객체가 있을 법한" 후보 영역을 ~2,000개로 줄이고, 그것만 분류. 정확하지만 두 단계라 느리다.
+2. **1-Stage (Single-shot)**: 이미지를 grid(격자)로 나누고 각 셀에서 박스와 클래스를 *한 번의 forward로* 직접 예측. 빠르지만 초기엔 정확도가 낮았다.
+
+아래에서 두 방향을 차례로 본다.
+
+---
+
+## 2-Stage Detector — R-CNN 계열의 진화
+
+### 문제: "수만 개의 윈도우는 너무 많다. 줄일 수 없을까?"
+
+이미지의 대부분은 배경이다 — 하늘, 도로, 벽.
+"객체가 있을 법한" 영역은 보통 수천 개 이하로 압축할 수 있다.
+이 통찰에서 출발한 흐름이 R-CNN(Region-based CNN, 영역 기반 CNN) 계열이다.
+
+### 시도 1: R-CNN (Girshick 2014)
+
+R-CNN의 파이프라인은 직설적이다.
+
+1. **Selective Search**(전통적 영상 처리 알고리즘 — 색·텍스처가 비슷한 픽셀들을 묶어 후보 영역(region proposal)을 만들어주는 비학습 알고리즘)로 약 2,000개 후보 영역 생성.
+2. 각 후보 영역을 $227 \times 227$로 warp(강제 리사이즈 — 비율 무시하고 정해진 크기로 늘리거나 줄이기).
+3. 각각을 AlexNet에 통과시켜 4,096차원 feature(특징 벡터) 추출.
+4. 클래스별 SVM(Support Vector Machine, 서포트 벡터 머신 — 데이터를 가장 잘 가르는 직선/평면을 찾는 전통적 분류기)으로 분류.
+5. 박스 좌표는 별도의 회귀기(regression head — 연속적인 숫자값을 출력하는 작은 신경망)로 보정.
+
+PASCAL VOC(2005년부터 운영된 대표적 detection 벤치마크 데이터셋)의 mAP을 30%대에서 53.7%로 끌어올린 혁신이었다.
+<Cite id="girshick2014rcnn" />
+
+### 한계: "한 이미지에 47초 — 학습은 며칠"
+
+문제는 속도다.
+2,000개 후보 각각을 *독립적으로* CNN에 통과시키므로 한 장에 약 47초.
+학습도 multi-stage(CNN <Term id="fine-tuning">fine-tune</Term> → SVM 학습 → 박스 회귀 학습)라 며칠씩 걸렸다.
+
+### 시도 2: Fast R-CNN (Girshick 2015)
+
+핵심 통찰: **이미지를 한 번만 CNN에 통과시키면 된다.**
+후보 영역들은 같은 이미지 위의 다른 부분일 뿐이니, 전체 <Term id="feature-map">특성 맵</Term>을 한 번 만들고 거기서 잘라내면 된다.
+
+도입한 장치가 **RoI Pooling**(Region of Interest Pooling — 관심 영역 풀링)이다.
+가변 크기의 후보 영역을 $7 \times 7$ 같은 고정 크기 feature 격자로 변환해서, 뒤이어 오는 완전연결 분류기에 넣을 수 있게 만든다.
+이름 그대로 후보 영역(Region of Interest)에서 뽑은 feature를 일정한 크기의 작은 격자로 평균 또는 최대값(<Term id="pooling">풀링</Term>) 처리하여 표준화하는 연산이다.
+
+결과: 한 장에 약 2초로 25배 빠름.
+또한 분류 손실과 박스 회귀 손실을 합쳐 한 번에 학습(<Term id="loss-function">손실 함수</Term> 하나로 묶음).
+<Cite id="girshick2015fastrcnn" />
+
+### 시도 3: Faster R-CNN (Ren et al. 2015) — RPN과 Anchor의 등장
+
+Fast R-CNN에도 여전히 병목이 있었다 — **Selective Search는 학습이 안 된다.**
+CPU에서 돌아가는 전통적 알고리즘이라, GPU CNN과 어울리지 않고 속도도 느렸다.
+
+Faster R-CNN의 해결책: **proposal(후보 영역) 생성도 신경망으로 학습하자.**
+**RPN(Region Proposal Network, 영역 제안 신경망 — 어디에 객체가 있을 법한지 직접 예측해주는 작은 신경망)** 이 같은 backbone feature 위에서 후보 박스들을 직접 예측한다.
+
+이때 도입된 핵심 개념이 **Anchor box(앵커 박스 — '미리 정해둔 기본 박스')** 다.
+feature map의 각 위치에 미리 정의한 다양한 크기·종횡비의 기본 박스(예: 9개 = 3 scale × 3 ratio)를 놓고, 모델은 각 anchor에 대해
+
+- "이 anchor 안에 객체가 있을 확률"
+- "정답 박스로 가려면 중심을 얼마나 옮기고 크기를 얼마나 키워야 하는지" (오프셋 — 기본 박스에서 정답 박스로 가는 작은 차이)
+
+만 예측하면 된다.
+**처음부터 박스를 만드는 것보다, 기본 박스에서 살짝 보정하는 쪽이 학습이 훨씬 쉽다.**
+배 위에서 망망대해의 좌표를 처음 찾는 대신, 가까운 등대를 기준으로 "북동쪽으로 100m"라고 말하는 것과 같다.
+<Cite id="ren2015fasterrcnn" />
+
+![2-Stage 파이프라인 진화 — R-CNN(Selective Search) → Fast R-CNN(RoI Pooling) → Faster R-CNN(RPN+Anchor) 비교](/diagrams/week-4/object-detection-1.png)
+
+### 트렌드: "정확도는 높지만 5–10 fps. 실시간엔 부족하다"
+
+Faster R-CNN은 정확도 면에서 오랫동안 강자였고, 지금도 의료영상·위성영상처럼 정확도가 결정적인 도메인에서 널리 쓰인다.
+하지만 5–10 fps(frames per second, 1초당 처리 프레임 수) 수준의 속도는 자율주행이나 모바일 카메라 같은 실시간 응용에는 부족했다.
+이 빈자리를 1-Stage detector가 채운다.
+
+---
+
+## 1-Stage Detector — YOLO와 Anchor의 단순화
+
+### 문제: "왜 두 단계가 필요한가? 한 번에 끝낼 수는 없나?"
+
+2-Stage 접근의 우아함과는 별개로, "proposal → 분류" 두 단계는 본질적으로 두 번의 신경망 inference(추론 — 학습된 모델로 새 입력의 결과를 계산하는 과정)를 요구한다.
+실시간 응용에서는 이게 곧 죽음이다.
+
+### 시도: YOLO (Redmon 2016) — "한 번만 본다"
+
+YOLO(You Only Look Once, "한 번만 본다")의 아이디어는 단순하다.
+
+1. 이미지를 $S \times S$ grid(예: $7 \times 7$ 격자)로 나눈다.
+2. 각 셀이 **B개의 박스**와 **각 클래스 확률**을 직접 예측한다.
+3. 한 번의 forward로 끝.
+
+결과: 첫 버전부터 45 fps로 실시간 detection의 문을 열었다.
+<Cite id="redmon2016yolo" />
+
+![YOLO 그리드 분할 — 7x7 셀 위에서 각 셀이 박스와 클래스 확률을 예측하는 도식](/diagrams/week-4/object-detection-2.png)
+
+### 한계: "초기 YOLO는 작은 객체에 약하고 정확도도 낮았다"
+
+YOLOv1은 한 셀이 박스 2개만 예측해서, 한 셀에 작은 객체가 여럿 모여있으면 놓쳤다.
+또 grid 해상도가 낮아 위치 정확도도 부족.
+mAP(아래에서 자세히 볼 detection 표준 평가지표)는 Faster R-CNN보다 한참 낮았다.
+
+### 해결 1: SSD (Liu 2016) — Anchor + 멀티스케일 feature map
+
+SSD(Single Shot MultiBox Detector — 한 번 보고 여러 박스를 동시에 검출하는 detector)는 YOLO의 아이디어 위에 두 가지를 더했다.
+
+1. **Faster R-CNN의 anchor**를 1-stage에 도입 — 각 위치에서 여러 크기/비율 anchor에 대해 오프셋 회귀.
+2. **여러 깊이의 feature map**에서 동시에 예측 — 얕은 층(고해상도)은 작은 객체, 깊은 층(저해상도, 넓은 receptive field — 한 뉴런이 보는 입력 이미지 영역)은 큰 객체.
+
+이로써 1-Stage이면서도 정확도를 크게 끌어올렸다.
+<Cite id="liu2016ssd" />
+
+이 "여러 깊이를 동시에 활용한다"는 아이디어는 곧 **FPN(Feature Pyramid Network, 특성 피라미드 신경망 — 깊은 층의 의미 정보와 얕은 층의 공간 해상도를 위에서 아래로 흘려 결합한 구조)** 으로 발전해 거의 모든 현대 detector의 표준 부속이 됐다.
+피라미드처럼 여러 해상도의 feature map을 쌓아두고 동시에 예측하기 때문에 다양한 크기의 객체에 모두 강하다.
+
+### 해결 2: Anchor 매칭과 손실 — 어떻게 학습하는가
+
+Anchor가 어떻게 학습 시그널을 만드는지 한 번 정리하자.
+정답 박스(ground truth — 사람이 라벨링한 정답) $G$가 주어지고, anchor $A$가 있을 때 두 박스의 IoU(Intersection over Union, 교집합 / 합집합)를 계산한다.
+
+$$
+\text{IoU}(A, G) = \frac{|A \cap G|}{|A \cup G|}
+$$
+
+직관: **두 박스가 얼마나 겹치는가**를 0(전혀 안 겹침)에서 1(완전히 일치)까지로 측정.
+교집합 면적($|A \cap G|$, 두 박스가 함께 덮는 영역)을 합집합 면적($|A \cup G|$, 두 박스 중 어느 하나라도 덮는 전체 영역)으로 나눈 비율이다.
+
+매칭 규칙(단순화):
+
+- $\text{IoU} \geq 0.7$ → **positive** anchor (이 anchor가 $G$를 책임진다)
+- $\text{IoU} \leq 0.3$ → **negative** anchor (배경)
+- 그 사이 → 학습에서 제외 ('애매하니 학습 신호로 쓰지 않음')
+
+positive anchor에는 두 가지 학습 시그널이 흐른다.
+
+- 분류 손실 — "이 anchor 안의 클래스는 $G$의 클래스" (<Term id="cross-entropy">cross-entropy</Term>).
+- 회귀 손실 — "anchor에서 정답 박스로 가는 오프셋을 맞춰라" (smooth L1 같은 손실 — 오차의 절댓값을 쓰되 0 근처에서는 부드럽게 처리하는 함수).
+
+총 손실은 둘의 가중합이다.
+
+$$
+\mathcal{L} = \mathcal{L}_{\text{cls}} + \lambda \cdot \mathcal{L}_{\text{reg}}
+$$
+
+여기서 $\mathcal{L}_{\text{cls}}$는 분류 손실, $\mathcal{L}_{\text{reg}}$는 박스 회귀 손실, $\lambda$(람다)는 두 손실의 균형을 맞추는 하이퍼파라미터다.
+"클래스를 맞히는 것"과 "박스 좌표를 정확히 맞히는 것"을 동시에, 그러나 적절한 비율로 학습시키는 단일 손실 함수다.
+
+### 트렌드: YOLOv8 → v9 → v10 → v11 (2024–2025)
+
+YOLO 계열은 매년 진화하며 실무 표준 자리를 지키고 있다.
+2024년 YOLOv10(THU-MIG, NeurIPS 발표)은 **NMS-free 학습**을 도입 — 한 anchor가 한 객체에만 매칭되도록 dual assignment(이중 할당 — 학습 중에는 여러 anchor가 한 객체를 가리킬 수 있게 풍부한 신호를 주고, 추론 시에는 단 하나만 남기는 매칭 전략)를 사용.
+2025년 YOLOv11(Ultralytics)은 C3k2 블록과 spatial attention(공간 어텐션 — 이미지의 어느 위치가 더 중요한지에 가중치를 주는 메커니즘)을 추가해 정확도와 효율을 동시에 개선.
+**Ultralytics YOLO11 모델 한 줄 호출 + COCO 기준 mAP 54+** 가 2026년 실무의 출발점이다.
+
+---
+
+## 평가지표 — IoU, mAP, NMS
+
+### 문제: "박스가 정확히 일치하는 일은 없다. 어떻게 '맞췄다'고 판정할까?"
+
+분류 정확도는 단순하다 — 예측 클래스가 정답이면 맞음, 아니면 틀림.
+하지만 detection의 박스는 픽셀 단위로 완벽히 일치하는 일이 거의 없다.
+정답이 $(100, 100, 200, 200)$인데 예측이 $(102, 98, 198, 205)$면 맞춘 건가, 틀린 건가?
+
+### 시도: IoU 임계값으로 판정
+
+위에서 본 IoU(Intersection over Union, 두 박스의 겹친 정도)를 그대로 사용한다 — IoU가 임계값(보통 0.5) 이상이면 "맞췄다"(True Positive, 참 양성).
+
+True Positive(TP, 객체가 있는 곳을 객체라고 맞게 예측), False Positive(FP, 객체가 없는 곳을 객체라고 잘못 예측), False Negative(FN, 객체가 있는데 놓친 경우)를 세서 클래스별로 다음 두 지표를 계산할 수 있다.
+
+- **Precision(정밀도) = TP / (TP + FP)** — "내가 객체라고 한 것 중 진짜는 몇 %인가"
+- **Recall(재현율) = TP / (TP + FN)** — "실제 객체 중 내가 찾아낸 건 몇 %인가"
+
+### 한계: "임계값 0.5는 너무 관대하다"
+
+IoU 0.5는 사실 꽤 헐렁한 기준이다 — 박스가 절반 정도만 겹쳐도 "맞췄다"가 된다.
+자율주행처럼 박스 정확도가 중요한 응용에서는 0.5는 부족하다.
+
+### 해결: AP, mAP, COCO mAP@[0.5:0.95]
+
+**AP(Average Precision, 평균 정밀도)**: confidence(모델이 "이 박스 안에 객체가 있다"고 확신하는 정도) 임계값을 0에서 1까지 바꿔가며 그린 precision-recall 곡선 아래 면적.
+한 클래스에 대해 "정밀도와 재현율의 종합 점수" 1개로 요약된다.
+직관: 임계값을 엄격히 잡으면 precision은 올라가지만 recall은 떨어진다 — 두 값의 트레이드오프 곡선 전체를 한 숫자로 요약한 것.
+
+**mAP(mean Average Precision, 평균 AP)**: 모든 클래스의 AP를 평균.
+
+**COCO 표준 mAP@[0.5:0.95]**: IoU 임계값을 0.5부터 0.95까지 0.05 간격(총 10개 — 0.5, 0.55, 0.60, ..., 0.95)으로 바꿔가며 mAP를 계산한 뒤 평균.
+**즉 매우 엄격한 박스 정확도까지 함께 평가한다.**
+COCO(Common Objects in Context)는 80 클래스, 33만 장 규모의 detection 표준 벤치마크 데이터셋이다.
+2026년 현재 SOTA(state-of-the-art, 현재 최고 성능) detection 모델들은 COCO mAP@[0.5:0.95] 기준 55–60% 영역에서 경쟁한다.
+
+### NMS — 같은 객체에 박스가 여러 개 나올 때
+
+Anchor 기반 detector는 한 객체 주변에 비슷한 박스들을 동시에 출력한다.
+이걸 정리해주는 후처리(post-processing — 모델 출력 뒤에 사람이 정한 규칙으로 결과를 다듬는 단계)가 **NMS(Non-Maximum Suppression, 비최대값 억제 — 가장 좋은 것만 남기고 비슷한 나머지는 누른다는 뜻)** 다.
+
+알고리즘:
+
+1. 모든 박스를 confidence(신뢰도) 순으로 정렬.
+2. 가장 confidence 높은 박스를 결과에 추가.
+3. 그 박스와 IoU가 임계값(보통 0.5) 이상인 모든 박스 제거.
+4. 남은 박스 중 다음 최고 confidence를 골라 2번부터 반복.
+
+**핵심 한계:** NMS는 학습되지 않는 휴리스틱(heuristic — '경험에 기반해 사람이 정한 어림 규칙', 데이터로 학습되지 않음)이다.
+임계값을 잘못 잡으면 가까이 붙어 있는 두 객체(예: 군중 속 사람들)를 하나로 합쳐버린다.
+이 한계가 다음 절의 DETR로 이어진다.
+
+---
+
+## 현재 트렌드 — DETR, Open-Vocabulary, Foundation Model
+
+### 문제: "Anchor와 NMS는 정말 필요한가?"
+
+지금까지 본 detector들은 모두 **anchor + NMS**라는 두 휴리스틱에 의존한다.
+
+- Anchor 크기·비율은 데이터셋마다 튜닝(hyperparameter tuning — 사람이 값을 바꿔가며 최적값을 찾는 작업)해야 한다.
+- NMS 임계값도 마찬가지.
+- 둘 다 학습되지 않고 사람이 정한다.
+
+이걸 다 없앨 수는 없을까?
+
+### 시도: DETR (Carion 2020) — Transformer로 set prediction
+
+DETR(DEtection TRansformer)은 detection을 **집합 예측(set prediction — 순서 없는 박스들의 집합을 한 번에 예측)** 문제로 재정의한다.
+
+구조:
+
+1. CNN backbone(예: ResNet-50)으로 feature map 추출.
+2. Transformer encoder(<Term id="self-attention">self-attention</Term> 기반의 인코더)가 feature를 글로벌하게(이미지 전체 영역에 걸쳐) 섞는다.
+3. **고정된 N개(예: 100)의 학습 가능한 object query**(각각이 "이미지에서 하나의 객체를 찾아오라"는 역할을 부여받는 학습 가능한 벡터)를 Transformer decoder에 넣는다.
+4. 각 query가 박스 1개 + 클래스 1개를 직접 예측 (없으면 "no object" 클래스).
+
+학습 시에는 **Hungarian matching**(헝가리안 알고리즘 — 두 집합 사이의 최소비용 일대일 매칭을 찾는 고전 조합 최적화 알고리즘)으로 N개 예측과 정답 박스들을 일대일 매칭한 뒤 손실을 계산한다.
+이 매칭이 **각 객체에 박스가 정확히 1개만 할당되도록 강제**하므로, 사후에 NMS로 중복을 정리할 필요가 없다.
+<Cite id="carion2020detr" />
+
+![2-Stage(Faster R-CNN), 1-Stage(YOLO), Transformer(DETR) 파이프라인 비교 — Anchor와 NMS의 유무 표시](/diagrams/week-4/object-detection-3.png)
+
+### 비교: 세 패러다임의 차이
+
+| 항목 | 2-Stage (Faster R-CNN) | 1-Stage (YOLO) | Transformer (DETR) |
+|------|------------------------|----------------|---------------------|
+| 단계 | Proposal → 분류 | 한 번의 forward | Transformer set prediction |
+| 속도 | 5–10 fps | 60+ fps | 중간 (개선 전) |
+| 정확도 (COCO mAP) | 높음 (40–45) | 중–고 (50+, v11) | 높음 (54+, 큰 모델) |
+| Anchor | 필요 | 필요 (v10 이전) | **불필요** |
+| NMS | 필요 | 필요 (v10 이전) | **불필요** |
+| 후처리 휴리스틱 | 많음 | 중간 | 거의 없음 |
+
+### 한계와 해결: "DETR은 학습이 너무 느렸다"
+
+DETR 원논문은 ResNet-50 백본으로 COCO에서 500 epoch(에폭 — 전체 학습 데이터를 한 번 다 본 단위) 학습이 필요했다 — Faster R-CNN의 12–36 epoch에 비해 10배 이상.
+이 문제를 풀기 위해 Deformable DETR(2021), DINO(2022), **RT-DETR**(2023–2024) 같은 후속이 나왔다.
+
+특히 **RT-DETR(Baidu)** 은 YOLO 수준의 속도(60+ fps)를 유지하면서 NMS 없이 detection을 수행 — 실시간 NMS-free의 첫 실용 모델이다.
+2024년 YOLOv10이 NMS-free 학습을 CNN 계열에 도입하면서, 두 진영 모두 anchor·NMS를 점차 벗어나는 방향으로 수렴 중이다.
+
+### 트렌드 1: Open-Vocabulary Detection — "본 적 없는 클래스도 검출"
+
+전통 detector는 학습 시 정해놓은 80개(COCO) 또는 1,200개(LVIS, Long-tail Vocabulary Instance Segmentation 데이터셋) 클래스만 검출 가능했다.
+새 클래스를 추가하려면 라벨링부터 다시.
+
+**Open-Vocabulary Detection**(개방 어휘 검출 — 학습 시 못 본 클래스도 텍스트만으로 검출)은 이 한계를 깨뜨린다.
+대표 모델:
+
+- **OWL-ViT**(Google 2022): CLIP 스타일 ViT(Vision Transformer — 이미지를 작은 패치로 나눠 Transformer로 처리하는 모델)에 detection head 부착. zero-shot(라벨 없이 처음 보는 클래스도 처리) text-conditioned detection의 첫 시도.
+- **Grounding DINO**(IDEA Research, ECCV 2024): DINO + grounded pre-training(이미지-텍스트 쌍으로 사전학습). 텍스트와 이미지 feature를 cross-attention(서로 다른 입력 사이에 가중치를 주고받는 어텐션)으로 융합. COCO/LVIS zero-shot에서 GLIP, OWL-ViT를 큰 격차로 능가.
+
+핵심 트릭: <Term id="foundation-model">Foundation model</Term>인 CLIP의 텍스트 임베딩(텍스트를 벡터로 변환한 것)을 detector의 query로 사용한다.
+"red car"라는 프롬프트가 들어오면, CLIP 텍스트 인코더가 이를 벡터로 바꾸고, 이 벡터가 이미지에서 "red car"와 의미적으로 가까운 영역을 attend(주목)한다.
+<Cite id="dosovitskiy2020" />
+
+### 트렌드 2: SAM과 promptable detection의 경계 흐려짐
+
+2024년 Meta의 **SAM(Segment Anything Model — '무엇이든 분할하는 모델')** 과 **SAM 2** 흐름은 한 발 더 나간다 — "클래스를 미리 정하지 않고, 점·박스·텍스트로 prompt하면 그 자리의 마스크를 뽑아준다."
+**Grounded SAM**(Grounding DINO + SAM, 2024)은 텍스트 프롬프트만으로 detection + segmentation(분할)을 동시에 수행한다.
+
+이쯤 되면 detection과 [segmentation](/week/4/segmentation)의 경계가 흐려진다 — 박스든 마스크(픽셀 단위 영역)든, 결국 "어디에 무엇이 있는가"를 답하는 같은 문제의 다른 표현일 뿐이다.
+
+### 실무 결정 — 2026년 시점
+
+현재 detection 작업을 시작한다면:
+
+1. **빠른 baseline + 잘 알려진 80클래스** → **YOLOv11**(Ultralytics). 한 줄로 시작, COCO 기준 mAP 54+.
+2. **NMS-free + 약간의 정확도 우선** → **RT-DETR** 또는 **YOLOv10**.
+3. **본 적 없는 클래스, 라벨 없이 시작** → **Grounding DINO** 또는 OWL-ViT로 zero-shot 시도.
+4. **의료/위성 등 정밀 도메인** → **Faster R-CNN + ResNet/Swin 백본** + 도메인 <Term id="fine-tuning">fine-tuning</Term>. 여전히 강력.
+
+<Cite id="resnet2015" />
+
+---
+
+## 정리: 다음 단계로
+
+Object Detection은 분류 위에 "어디에" 차원을 더한 작업이다.
+초기에는 슬라이딩 윈도우의 비효율을 두 갈래로 풀었다 — **2-Stage**(R-CNN → Fast → Faster)는 후보 영역을 줄여 정확도를, **1-Stage**(YOLO → SSD)는 한 번의 forward로 속도를 잡았다.
+그 위에 **anchor**와 **NMS**라는 두 휴리스틱이 오랫동안 표준이었지만, 2020년 **DETR**이 Transformer set prediction으로 두 장치를 모두 제거했고, 2024년 이후 YOLOv10·RT-DETR이 그 흐름을 실시간 영역에까지 끌어왔다.
+
+이 토픽의 박스 단위 위치 추정은 다음 토픽 [Segmentation](/week/4/segmentation)에서 한 단계 더 나아간다 — 박스가 아니라 *픽셀 단위*로 객체와 배경을 가른다.
+또한 DETR이 보여준 "detection도 Transformer로 풀 수 있다"는 메시지는 [6주차 Transformer](/week/6/transformer)에서 다시 만난다.
+NLP에서 출발한 Transformer 아키텍처가 vision의 분류·detection·segmentation을 모두 통일하는 흐름이 — 그래서 이 토픽은 단순한 "박스 그리기 기술"이 아니라, 시각 AI 전체가 어떻게 한 곳으로 수렴하고 있는지를 보여주는 창이다.

@@ -25,7 +25,7 @@ const MODEL = 'gemini-3-pro-image-preview'
 
 const CONTENT_DIR = path.join(process.cwd(), 'content')
 const SLIDES_DIR = path.join(CONTENT_DIR, 'slides')
-const OUTPUT_BASE = path.join(process.cwd(), 'public', 'diagrams', 'slides')
+const PUBLIC_BASE = path.join(process.cwd(), 'public')
 
 interface SlideSection {
   id: string
@@ -91,21 +91,33 @@ async function generateImage(prompt: string, outputPath: string): Promise<boolea
 
 async function processMetadataFile(filePath: string): Promise<{ success: number; fail: number }> {
   const metadata: SlideMetadata = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
-  const weekNum = metadata.week || parseInt(path.basename(path.dirname(filePath)).replace('week-', ''), 10)
+  const weekNum =
+    metadata.week ||
+    (path.basename(filePath).match(/^week-(\d+)\.json$/)?.[1]
+      ? parseInt(path.basename(filePath).match(/^week-(\d+)\.json$/)![1], 10)
+      : parseInt(path.basename(path.dirname(filePath)).replace('week-', ''), 10))
 
   let success = 0
   let fail = 0
+  let metaDirty = false
 
   for (const section of metadata.sections) {
     if (!section.image || section.image.source !== 'generate' || !section.image.prompt) {
       continue
     }
 
-    const outputPath = path.join(OUTPUT_BASE, `week-${weekNum}`, `${metadata.topic}-${section.id}.png`)
+    // Honor pre-set path if provided; otherwise fall back to convention.
+    const relPath =
+      section.image.path ||
+      `/diagrams/week-${weekNum}/${metadata.topic}-${section.id}.png`
+    const outputPath = path.join(PUBLIC_BASE, relPath.replace(/^\//, ''))
 
-    // Skip if already generated
     if (fs.existsSync(outputPath)) {
       console.log(`  ⊘ Already exists: ${outputPath}`)
+      if (section.image.path !== relPath) {
+        section.image.path = relPath
+        metaDirty = true
+      }
       continue
     }
 
@@ -114,20 +126,18 @@ async function processMetadataFile(filePath: string): Promise<{ success: number;
 
     const ok = await generateImage(styledPrompt, outputPath)
     if (ok) {
-      // Update metadata with generated image path
-      section.image.path = `/diagrams/slides/week-${weekNum}/${metadata.topic}-${section.id}.png`
+      section.image.path = relPath
+      metaDirty = true
       success++
     } else {
       fail++
     }
 
-    // Rate limit delay
     await new Promise(r => setTimeout(r, 3000))
   }
 
-  // Write back updated metadata with image paths
-  if (success > 0) {
-    fs.writeFileSync(filePath, JSON.stringify(metadata, null, 2))
+  if (metaDirty) {
+    fs.writeFileSync(filePath, JSON.stringify(metadata, null, 2) + '\n')
     console.log(`  Updated metadata with ${success} image paths`)
   }
 
@@ -140,28 +150,38 @@ async function main() {
   let metaFiles: string[] = []
 
   if (weekArg) {
-    const weekDir = path.join(SLIDES_DIR, `week-${weekArg}`)
-    if (!fs.existsSync(weekDir)) {
-      console.error(`No slide metadata found for week ${weekArg}. Run gen-slide-meta.ts first.`)
-      process.exit(1)
+    // Prefer single-file layout: content/slides/week-{N}.json
+    const singleFile = path.join(SLIDES_DIR, `week-${weekArg}.json`)
+    if (fs.existsSync(singleFile)) {
+      metaFiles = [singleFile]
+    } else {
+      // Legacy per-topic layout: content/slides/week-{N}/{slug}.json
+      const weekDir = path.join(SLIDES_DIR, `week-${weekArg}`)
+      if (!fs.existsSync(weekDir)) {
+        console.error(`No slide metadata found for week ${weekArg}. Run /gen-slide-meta ${weekArg} first.`)
+        process.exit(1)
+      }
+      metaFiles = fs.readdirSync(weekDir)
+        .filter(f => f.endsWith('.json'))
+        .map(f => path.join(weekDir, f))
     }
-    metaFiles = fs.readdirSync(weekDir)
-      .filter(f => f.endsWith('.json'))
-      .map(f => path.join(weekDir, f))
   } else {
-    // All weeks
     if (!fs.existsSync(SLIDES_DIR)) {
-      console.error('No slide metadata found. Run gen-slide-meta.ts first.')
+      console.error('No slide metadata found. Run gen-slide-meta first.')
       process.exit(1)
     }
-    for (const weekDir of fs.readdirSync(SLIDES_DIR)) {
-      const weekPath = path.join(SLIDES_DIR, weekDir)
-      if (!fs.statSync(weekPath).isDirectory()) continue
-      metaFiles.push(
-        ...fs.readdirSync(weekPath)
-          .filter(f => f.endsWith('.json'))
-          .map(f => path.join(weekPath, f))
-      )
+    for (const entry of fs.readdirSync(SLIDES_DIR)) {
+      const entryPath = path.join(SLIDES_DIR, entry)
+      const stat = fs.statSync(entryPath)
+      if (stat.isFile() && entry.endsWith('.json')) {
+        metaFiles.push(entryPath)
+      } else if (stat.isDirectory()) {
+        metaFiles.push(
+          ...fs.readdirSync(entryPath)
+            .filter(f => f.endsWith('.json'))
+            .map(f => path.join(entryPath, f))
+        )
+      }
     }
   }
 

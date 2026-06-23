@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Week 6: Transformer 원리 — Attention Is All You Need</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/night.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+  :root {
+    --r-background-color: #0f172a;
+    --r-main-color: #e2e8f0;
+    --r-heading-color: #f8fafc;
+    --r-link-color: #60a5fa;
+    --accent: #818cf8;
+    --accent2: #34d399;
+    --accent3: #fbbf24;
+    --surface: rgba(30, 41, 59, 0.8);
+  }
+  .reveal { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 28px; }
+  .reveal h1 { font-size: 2.2em; color: var(--accent); font-weight: 800; }
+  .reveal h2 { font-size: 1.4em; color: var(--accent); font-weight: 700; margin-bottom: 0.4em; }
+  .reveal h3 { font-size: 1.05em; color: var(--accent2); font-weight: 600; }
+  .reveal table { margin: 0.4em auto; border-collapse: collapse; font-size: 0.72em; }
+  .reveal th { background: rgba(129, 140, 248, 0.2); padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal td { padding: 0.4em 0.8em; border: 1px solid rgba(255,255,255,0.1); }
+  .reveal .formula-box { background: var(--surface); border-left: 4px solid var(--accent); padding: 0.8em 1.2em; margin: 0.6em 0; border-radius: 0 8px 8px 0; text-align: center; font-size: 1.05em; }
+  .reveal .insight-box { background: rgba(52, 211, 153, 0.1); border-left: 4px solid var(--accent2); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-style: italic; font-size: 0.9em; }
+  .reveal .warning-box { background: rgba(251, 191, 36, 0.1); border-left: 4px solid var(--accent3); padding: 0.6em 1em; margin: 0.6em 0; border-radius: 0 8px 8px 0; font-size: 0.9em; }
+  .reveal ul { text-align: left; margin-left: auto; margin-right: auto; max-width: 92%; }
+  .reveal ul li { margin: 0.35em 0; line-height: 1.5; font-size: 0.88em; }
+  .reveal .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; align-items: start; margin-top: 0.4em; }
+  .reveal .two-col > div { background: var(--surface); border-radius: 8px; padding: 0.9em 1em; }
+  .reveal .two-col h3 { margin-top: 0; font-size: 1em; }
+  .reveal .two-col ul { font-size: 0.82em; max-width: 100%; }
+  .reveal .two-col ul li { margin: 0.3em 0; }
+  .reveal .slide-img { display: block; margin: 0.4em auto; max-height: 45vh; max-width: 85%; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+  .reveal .group-divider { background: linear-gradient(135deg, rgba(129, 140, 248, 0.18), rgba(52, 211, 153, 0.12)); border-radius: 14px; padding: 1.5em 2em; }
+  .reveal .group-divider .group-num { font-size: 0.7em; letter-spacing: 0.2em; color: var(--accent2); }
+  .reveal .tag { display: inline-block; background: rgba(129, 140, 248, 0.25); color: var(--accent); padding: 0.1em 0.55em; border-radius: 4px; font-size: 0.75em; margin: 0 0.15em; }
+  .reveal section { text-align: left; }
+  .reveal .center { text-align: center; }
+  .reveal small { font-size: 0.7em; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ===== Opening ===== -->
+<section class="center">
+  <h1>Week 6</h1>
+  <h2 style="color: var(--accent2); margin-top: 0.3em;">Transformer 원리 — Attention Is All You Need</h2>
+  <p style="margin-top: 1.6em; font-size: 0.88em; color: #cbd5e1;">
+    RNN을 통째로 빼고 attention만 남기면 어떤 일이 일어나는가 — 한 논문이 8년째 LLM의 골격이 된 이유를 따라간다.
+  </p>
+  <p style="font-size: 0.75em; color: #94a3b8; margin-top: 2em;">
+    <span class="tag">Tokenizer</span>
+    <span class="tag">Self-Attention</span>
+    <span class="tag">BERT vs GPT</span>
+    <span class="tag">Scaling Law</span>
+  </p>
+  <aside class="notes">
+    안녕하세요. 6주차, 마지막 수업입니다. 지난주 5주차에서 우리는 RNN의 한계를 어떻게 깰지 추적했습니다 — Word2Vec, LSTM, Bahdanau attention까지. 거기서 attention은 디코더가 인코더의 어디를 볼지 결정하는 보조 메커니즘이었어요. 그런데 2017년 6월, Google Brain의 Vaswani 팀이 한 줄짜리 도발을 던졌습니다 — 'Attention Is All You Need.' RNN을 통째로 빼고 attention만 남기자는 발상이었죠. 8년이 지난 오늘, 우리가 매일 쓰는 ChatGPT, Claude, Gemini는 전부 이 한 논문의 직계 후손입니다. 오늘 25분 동안 우리는 그 골격을 분해합니다 — 토크나이저부터 시작해서 Self-Attention, FFN과 Residual, BERT와 GPT의 갈림, 그리고 Scaling Law까지. 다섯 파트입니다. 그러면 LLM 시대의 입구가 머릿속에 자리잡을 겁니다.
+  </aside>
+</section>
+
+<!-- ===== Group 1 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 1</div>
+  <h2 style="margin-top: 0.2em;">토크나이저 — 모델이 보는 입자</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">단어·글자·서브워드와 BPE/WordPiece/SentencePiece — 5주차 임베딩의 사전 단계</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">BPE</span>
+    <span class="tag">WordPiece</span>
+    <span class="tag">SentencePiece</span>
+    <span class="tag">한국어 효율</span>
+  </p>
+</section>
+
+<!-- ===== Slide 1-1: 서브워드 ===== -->
+<section>
+  <h2>단어 → 글자 → 서브워드 — 왜 BPE·WordPiece·SentencePiece인가</h2>
+  <ul>
+    <li><strong>단어 단위</strong>: 어휘 폭발(한국어 수십만) + OOV — 신조어·오타가 모두 <code>&lt;UNK&gt;</code>로 떨어진다</li>
+    <li><strong>글자 단위</strong>: 어휘는 100 미만이지만 시퀀스가 4-6배 길어져 attention O(n²) 비용이 16-36배</li>
+    <li><strong>서브워드</strong>: 자주 쓰는 단어는 통째로, 드문 단어만 의미 있는 조각으로 — 어휘 30k~200k 사이</li>
+    <li>토크나이저는 한 번 정하면 못 바꾼다 — 어휘 변경 = 임베딩 행렬 처음부터 재학습</li>
+  </ul>
+  <div class="insight-box">
+    토크나이저는 모델 설계에서 가장 빨리 결정되고 가장 오래 영향을 남기는 결정. 모델이 보는 '세계의 입자'를 정의한다.
+  </div>
+  <aside class="notes">
+    본격적인 Transformer 얘기로 들어가기 전에, 모델이 입력으로 받는 '토큰'이 무엇인지 먼저 짚고 가야 합니다. 왜냐하면 토크나이저는 모델 설계에서 가장 먼저 결정되고, 한 번 정하면 거의 못 바꾸는 결정이거든요. 어휘를 바꾸려면 임베딩 행렬을 처음부터 다시 학습해야 하니까요. 가장 단순한 발상은 공백으로 잘라 단어를 토큰으로 쓰는 겁니다. 그런데 한국어는 '먹다, 먹었다, 먹겠습니다'가 모두 별개 토큰이 되어 어휘가 수십만으로 폭발하고, 신조어 '챗지피팅'은 UNK 토큰 하나로 뭉뚱그려집니다. 그러면 반대로 글자 단위로 쪼개면? 어휘는 100 미만이지만, 'tokenization'이 12개 글자 토큰이 되면서 시퀀스가 4-6배 길어집니다. Self-Attention은 시퀀스 길이의 제곱에 비례하니까 비용이 16-36배가 됩니다. 그래서 절충안이 서브워드입니다 — 자주 쓰는 단어는 통째로 두고, 드문 단어만 의미 있는 조각으로 쪼개는 거죠. 어휘 크기는 보통 3만에서 20만 사이에서 정합니다.
+  </aside>
+</section>
+
+<!-- ===== Slide 1-2: 세 알고리즘 + 한국어 ===== -->
+<section>
+  <h2>BPE · WordPiece · SentencePiece — 그리고 한국어 토큰 효율</h2>
+  <div class="two-col">
+    <div>
+      <h3>세 알고리즘의 핵심 차이</h3>
+      <ul>
+        <li><strong>BPE (GPT)</strong>: 가장 자주 나오는 쌍을 반복 머지 → byte-level로 OOV가 수학적으로 불가능</li>
+        <li><strong>WordPiece (BERT)</strong>: freq(AB)/(freq(A)·freq(B)) 점수 — 우도가 가장 크게 증가하는 쌍을 합침</li>
+        <li><strong>SentencePiece (Llama·Gemma)</strong>: 공백을 ▁로 치환해 사전 분리 없음 — 다국어 표준</li>
+        <li>같은 'tokenization' → GPT는 ['token','ization'], BERT는 ['token','##ization']</li>
+      </ul>
+    </div>
+    <div>
+      <h3>한국어 토큰 효율 — 비용에 직결</h3>
+      <ul>
+        <li>한국어는 영어 대비 평균 <strong>2.36배</strong> 토큰 (API 비용 2배)</li>
+        <li>GPT-2 BPE 50k: 약 18-22 토큰 → GPT-4o o200k 200k: 약 6-8 토큰</li>
+        <li>어휘 진화: 30k(BERT) → 50k(GPT-2) → 128k(Llama 3) → 200k(GPT-4o)</li>
+        <li>'strawberry의 r 개수' — 모델은 토큰 단위로 학습한다, 글자 아님</li>
+      </ul>
+    </div>
+  </div>
+  <div class="warning-box">
+    같은 4096 토큰 컨텍스트에 영어 약 3000단어 vs 한국어 약 1300단어가 들어간다 — 토크나이저 한계가 그대로 모델 한계가 된다.
+  </div>
+  <aside class="notes">
+    서브워드를 자동으로 학습하는 세 가지 알고리즘이 있습니다. 첫째 BPE는 '가장 자주 나오는 쌍을 반복적으로 합치자'는 단순한 발상입니다. GPT 계열이 쓰는 byte-level BPE는 글자 대신 UTF-8 바이트(256개)에서 시작하기 때문에 OOV가 수학적으로 불가능합니다. 둘째 WordPiece는 BERT가 쓰는데, 빈도가 아니라 '우도 증가량'으로 머지 기준을 바꿉니다 — A와 B가 각자 흔할수록 합칠 때 정보 손실이 크다는 직관입니다. 셋째 SentencePiece는 공백 자체를 일반 토큰 ▁로 다뤄서 사전 분리가 필요 없습니다. 그래서 일본어·한국어 같은 언어에 잘 맞고, Llama·Gemma 등 거의 모든 다국어 LLM의 표준이 됐습니다.
+
+    실무적으로 가장 중요한 건 한국어 토큰 효율입니다. 한국어는 영어보다 평균 2.36배 토큰을 더 씁니다 — API 비용이 그대로 2배라는 뜻입니다. 그래서 어휘 크기가 진화해왔습니다 — BERT 30k에서 GPT-4o의 200k까지. 어휘를 키우면 한 토큰이 더 긴 텍스트를 담아 같은 컨텍스트에 더 많은 정보가 들어갑니다. 그리고 작년에 화제가 된 'strawberry의 r은 몇 개?' 문제 — GPT-4가 자주 2개라고 답하는 이유가 바로 이겁니다. 'strawberry'가 ['st','raw','berry'] 3개 토큰으로 쪼개지는데, 모델은 글자가 아니라 토큰을 학습 단위로 본 거예요. 토크나이저의 한계가 그대로 모델의 한계가 됩니다.
+  </aside>
+</section>
+
+<!-- ===== Group 2 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 2</div>
+  <h2 style="margin-top: 0.2em;">Transformer 구조 — RNN을 빼다</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">Self-Attention, Multi-Head, Positional Encoding, 그리고 √dk 스케일링</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">RNN 병목</span>
+    <span class="tag">Self-Attention</span>
+    <span class="tag">Multi-Head</span>
+    <span class="tag">RoPE</span>
+    <span class="tag">√dk</span>
+  </p>
+</section>
+
+<!-- ===== Slide 2-1: RNN 병목 ===== -->
+<section>
+  <h2>RNN의 진짜 병목 — 시간축 직렬 처리</h2>
+  <ul>
+    <li>RNN: <strong>h_t = f(h_{t-1}, x_t)</strong> — 100단어면 100단계를 순서대로 밟아야 한다</li>
+    <li>GPU 코어 5,120개가 있어도 한 번에 한 단계 → 슈퍼마켓에 계산대가 많아도 손님이 한 줄로 서면 무용지물</li>
+    <li>2014-2016년 GRU·QRNN·SRU는 한 셀은 빠르게 했지만 '시간축 직렬 처리' 본질은 그대로</li>
+    <li><strong>발상의 전환</strong>: '이전 hidden state 의존' → '모든 위치 간 직접 연결' = Self-Attention</li>
+    <li>5주차 Q·K·V를 같은 시퀀스에서 모두 뽑으면, 100단어든 1000단어든 <strong>한 행렬 곱</strong>으로 끝</li>
+  </ul>
+  <div class="insight-box">
+    Vaswani 2017이 푼 것은 "정보 압축" 문제가 아니라 "병렬화 불가" 문제. GPU 행렬 곱 친화성이 핵심 동기였다.
+  </div>
+  <aside class="notes">
+    Transformer를 이해하려면 먼저 RNN이 왜 죽었는지부터 짚어야 합니다. 5주차에서 우리는 Bahdanau attention이 번역 품질을 크게 올린 걸 봤습니다. 그런데 한 가지에서는 여전히 답답했어요 — 학습 속도. Sutskever 팀의 Seq2Seq는 8 GPU로 10일이 걸렸습니다. 당시 GPU의 진짜 강점은 코어 수천 개가 행렬 곱을 동시에 처리하는 병렬성이었는데, RNN은 이걸 못 살렸어요. 왜냐하면 RNN의 정의 자체가 h_t를 계산하려면 h_{t-1}이 먼저 필요하다는 거니까요. 100단어 문장이면 100단계를 순서대로 밟아야 합니다. 슈퍼마켓에 계산대가 5,120개 있어도 손님이 한 줄로 서야 한다면 무용지물인 것과 같습니다. 2014-2016년 GRU, QRNN, SRU 같은 시도들이 한 셀의 계산은 빠르게 했지만 '시간축 직렬 처리'라는 본질적 제약은 그대로였습니다. 그래서 Vaswani 팀이 던진 발상의 전환이 이겁니다 — '이전 위치의 hidden state에 의존'하지 말고, '모든 위치 간 직접 연결'로 가자. 그러면 100단어든 1000단어든 한 행렬 곱으로 끝납니다. 그리고 이 도구는 이미 우리가 5주차에서 만들었어요 — Q, K, V를 같은 시퀀스에서 모두 뽑으면 됩니다.
+  </aside>
+</section>
+
+<!-- ===== Slide 2-2: Self-Attention ===== -->
+<section>
+  <h2>Self-Attention — Q, K, V를 한 시퀀스에서</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>Q = XW^Q, K = XW^K, V = XW^V</strong> — 같은 입력에 세 가지 역할의 표현</li>
+        <li>정보 흐름 경로: RNN O(n) (멀수록 흐려짐) → Self-Attention <strong>O(1)</strong> (모두 직접 연결)</li>
+        <li>직렬 단계: RNN O(n) → Self-Attention <strong>O(1)</strong> — GPU 친화적</li>
+        <li>비용 <strong>O(n²)</strong> — 짧은 시퀀스 빠름, 긴 시퀀스 메모리 폭발 (Flash Attention 해결)</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-6/transformer-1.png" class="slide-img" alt="Self-Attention 계산 과정">
+    </div>
+  </div>
+  <div class="formula-box">
+    \[ \text{SelfAttention}(X) = \text{softmax}\!\left(\frac{(X W^Q)(X W^K)^\top}{\sqrt{d_k}}\right) (X W^V) \]
+  </div>
+  <aside class="notes">
+    이게 Self-Attention입니다. 그림을 보시면, 입력 X 하나에서 세 개의 학습 가능한 행렬 W_Q, W_K, W_V를 통과시켜 Q, K, V를 만듭니다. 같은 단어가 누가 보느냐에 따라 다르게 보이는 셈이에요 — Query는 '내가 찾는 게 뭐야', Key는 '나는 뭘 광고할까', Value는 '내가 실제 담고 있는 정보'. 그 다음은 5주차 attention과 똑같습니다 — Q와 K의 내적으로 점수를 계산하고, √dk로 나누고, softmax 후 V와 가중합. 차이는 단 하나, Q·K·V가 모두 같은 시퀀스에서 나온다는 점입니다. 이게 왜 RNN보다 강력한가? 세 가지입니다. 첫째 거리 무관 직접 연결 — 'The animal didn't cross because it was tired'에서 'it'과 'animal'이 50단어 떨어져 있어도 한 번의 점수 계산으로 연결됩니다. RNN은 50번의 hidden state를 통과하면서 신호가 흐려졌어요. 둘째 완전한 병렬화 — 모든 점수가 한 번의 행렬 곱이라 GPU의 모든 코어가 동시에 일합니다. 셋째 동적 가중치 — 어느 단어가 어느 단어를 볼지가 입력에 따라 매번 달라집니다. 비용도 있습니다. 시간/메모리 복잡도가 O(n²)이에요. 5주차에서 살짝 언급한 Flash Attention이 이 O(n²) 메모리를 IO-aware tiling으로 푸는 현대 답이죠.
+  </aside>
+</section>
+
+<!-- ===== Slide 2-3: Multi-Head + PE ===== -->
+<section>
+  <h2>Multi-Head + Positional Encoding — 여러 관점 + 순서 정보</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>Multi-Head</strong>: h개 head로 분업 (문법/참조/거리/순서) — 각 head 차원 1/h로 줄여 총 비용은 single-head와 거의 동일</li>
+        <li>학습된 BERT head별 시각화: 직전 토큰, 동사-주어 의존, 대명사 해소 — 명시 지시 없이 분업 자연 발생</li>
+        <li>Self-Attention은 <strong>permutation-equivariant</strong> — 단어 순서 바꿔도 결과 같음 (큰 문제)</li>
+        <li><strong>Sinusoidal PE</strong>: 차원별 다른 주파수의 sin/cos — 시계의 초침/분침/시침 비유</li>
+        <li>현재 표준 <strong>RoPE</strong>: Q와 K에 회전 행렬을 곱해 상대 거리만 남김 (Llama·Mistral·Gemma)</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-6/transformer-2.png" class="slide-img" alt="Multi-Head Attention 구조도">
+    </div>
+  </div>
+  <div class="insight-box">
+    Llama 3가 학습은 8K로 했는데 추론을 128K까지 확장하는 비결이 RoPE — '위치 정보 주입' 발상은 유지, 디테일이 진화.
+  </div>
+  <aside class="notes">
+    Self-Attention 하나로는 한계가 있습니다. 단어 간 관계는 여러 종류거든요 — 주어-동사 일치 같은 문법, 대명사-선행사 같은 참조, 동의어 같은 의미. 한 set의 W_Q, W_K, W_V는 그중 한 종류에 집중하기 쉽습니다. 그래서 Vaswani 팀은 영리한 트릭을 썼어요 — Self-Attention을 h개 head로 병렬로 돌리되, 각 head의 차원은 1/h로 줄입니다. d_model이 512이고 head가 8개면 head당 차원이 64. 총 비용은 single-head 512차원과 거의 같지만, 8개 head가 '분업'합니다. 실제로 학습된 BERT의 attention map을 head별로 시각화하면 — 한 head는 직전 토큰에, 한 head는 같은 단어에, 한 head는 동사-주어 의존 관계에, 한 head는 대명사 해소에 자연스럽게 주목합니다. 명시적 지시 없이도 head들이 분업한 거예요. 회의에 변호사·회계사·엔지니어를 동시에 부르는 것과 같습니다. 그런데 Self-Attention에는 묘한 약점이 하나 있습니다 — 단어 순서를 바꿔도 결과가 똑같아요. permutation-equivariance. 자연어에서 '개가 사람을 물었다'와 '사람이 개를 물었다'를 구분 못 하면 큰일이죠. 그래서 위치 정보를 임베딩에 더해줍니다 — Vaswani의 Sinusoidal PE는 차원별 다른 주파수의 sin/cos를 씁니다. 시계의 초침은 빨리, 분침은 천천히, 시침은 더 천천히 — 여러 주파수를 합치면 모든 시각이 고유하게 표현되는 것과 같은 원리입니다. 2021년 이후로는 RoPE가 사실상 표준이 됐어요. Q와 K에 위치별 회전 행렬을 곱해서 점수가 상대 거리에만 의존하게 만듭니다. Llama 3가 학습은 8K로 했는데 추론을 128K까지 늘릴 수 있는 비결이 RoPE입니다.
+  </aside>
+</section>
+
+<!-- ===== Slide 2-4: √dk ===== -->
+<section>
+  <h2>√dk로 나누지 않으면 학습이 멈춘다</h2>
+  <ul>
+    <li>Q·K 내적의 분산은 차원 dk에 비례 — dk=64면 표준편차 8, dk=512면 22.6</li>
+    <li>큰 값이 softmax에 들어가면 거의 one-hot: <strong>softmax([10,20,30]) ≈ [0, 0.00005, 0.99995]</strong></li>
+    <li>이때 미분 ≈ 5×10⁻⁵ → 기울기 소실 → 학습 멈춤 ('내가 100% 옳다'고 확신하는 사람은 못 배운다)</li>
+    <li>해법: 분산을 차원에 무관하게 1로 정규화</li>
+    <li>왜 dk나 dk²은 안 되나? 너무 작아 모든 score가 비슷해지면 중요 단어 구별 불가 (정반대 실패)</li>
+  </ul>
+  <div class="formula-box">
+    \[ \text{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{d_k}{d_k} = 1 \]
+  </div>
+  <div class="warning-box">
+    Vaswani 2017 footnote 4의 짧은 한 줄이 Transformer 학습 가능성을 좌우 — Q·K가 i.i.d.가 아닌 큰 모델에선 QK Norm·Focal Attention으로 진화 중.
+  </div>
+  <aside class="notes">
+    Self-Attention 공식을 다시 보면 분모에 √dk라는 작은 나눗셈이 있습니다. 강의 들을 때 '정규화 상수겠지' 하고 지나치기 쉬운데, 이걸 빼면 Transformer는 학습이 안 됩니다. 왜냐? Q와 K의 각 성분을 평균 0, 분산 1인 독립 변수로 가정하면, 내적 q·k = Σ q_i k_i의 분산이 정확히 차원 dk가 됩니다. 한 항의 분산 1이 dk번 더해지니까요. 표준편차로 보면 dk=8일 때 2.83, dk=64일 때 8, dk=512일 때 22.6입니다. 차원이 커질수록 내적이 양쪽 극단으로 흩어져요. 이 큰 값이 softmax에 들어가면 무슨 일이 벌어지나? softmax([1,2,3])은 [0.09, 0.24, 0.67]로 골고루 분포하는데, 같은 비율로 10배 키워서 [10,20,30]을 넣으면 [거의 0, 0.00005, 0.99995]가 됩니다 — 한 값에 100% 확률이 몰리는 sharp한 분포가 되죠. 그리고 softmax의 미분은 σ(1-σ) 형태라 출력이 1에 가까우면 미분이 5×10⁻⁵ 같은 거의 0으로 수렴합니다. 기울기 소실 — 학습 신호가 사라지는 거예요. 비유하면 '내가 100% 옳다'고 확신하는 사람한테 '틀렸어'라고 해도 듣지 않는 것과 같습니다. 모델이 한 단어에 99.99% 확률을 주면 학습 신호를 못 받습니다. 해법은 단순합니다 — √dk로 나누면 분산이 dk/dk = 1로 정규화돼서 차원에 무관하게 같은 분포가 softmax로 들어갑니다. 왜 정확히 √dk인지가 핵심이에요. dk로 나누면 분산이 1/dk로 너무 작아져서 모든 score가 비슷해지고 모델이 어떤 단어가 중요한지 구별 못합니다. 작은 디테일 하나가 학습을 살리거나 죽이는 거죠.
+  </aside>
+</section>
+
+<!-- ===== Group 3 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 3</div>
+  <h2 style="margin-top: 0.2em;">블록의 나머지 — FFN, Residual, LayerNorm</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">4주차 ResNet의 skip connection이 여기서 다시 등장한다</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">FFN</span>
+    <span class="tag">Residual</span>
+    <span class="tag">Pre-LN</span>
+    <span class="tag">RMSNorm</span>
+    <span class="tag">SwiGLU</span>
+  </p>
+</section>
+
+<!-- ===== Slide 3-1: FFN + Residual ===== -->
+<section>
+  <h2>FFN과 Residual — 블록 파라미터의 2/3 + 깊이의 비결</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li>Self-Attention은 sequence 차원만 섞는 선형 연산 — 채널 차원 비선형 변환이 따로 필요</li>
+        <li><strong>FFN = expand-and-contract</strong>: 512 → 2048 → 512 — 작업 공간 일시 4배 확장 후 압축</li>
+        <li>FFN이 블록 파라미터의 <strong>약 67%</strong> (8d² vs Attention 4d²) — 사실적 지식 저장소 (Geva 2021)</li>
+        <li><strong>Residual</strong>: y = x + Sublayer(x) — 4주차 ResNet 그대로, '+1' 직통 경로가 기울기 소실 차단</li>
+        <li>한 블록에 residual 두 번 — Attention sub-layer + FFN sub-layer 각각</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-6/ffn-residual-1.png" class="slide-img" alt="FFN 내부 구조">
+    </div>
+  </div>
+  <div class="insight-box">
+    ROME·MEMIT은 FFN의 특정 행을 수정해 LLM의 사실 지식을 편집한다 — '파리는 프랑스 수도'가 FFN에 인코딩됐다는 증거.
+  </div>
+  <aside class="notes">
+    Vaswani 원논문 블록 다이어그램을 보면 Self-Attention 위에 FFN이라는 작은 신경망이 있고, 두 부품 모두 입력을 그대로 더해주는 화살표와 정규화 박스에 감싸여 있습니다. 이 나머지 부품들이 없으면 Transformer는 학습되지 않아요. 먼저 FFN이 왜 필요한가? Self-Attention은 결국 가중합 — 선형 연산입니다. 선형 연산만 쌓으면 깊이의 의미가 없죠. 1주차에서 배운 그 얘기예요. 또 Self-Attention은 sequence 차원에서만 정보를 섞습니다. 각 토큰의 채널 차원에서 '이 정보를 어떻게 가공할까'는 다루지 않아요. 그래서 Vaswani의 해법은 단순합니다 — 각 위치에 작은 2층 MLP를 붙입니다. 모든 위치에 같은 가중치를 공유해서 적용해요. 그런데 흥미로운 게 — d_model이 512인데 중간 hidden은 2048입니다. 4배 넓어요. 직관은 '작업 공간을 일시적으로 4배 넓혀 정보를 펼친 뒤, 비선형으로 의미 있는 패턴만 남기고, 다시 압축'입니다. 좁은 책상에서는 자료 두 장도 못 펼치지만, 큰 회의실에서 펼쳐놓고 정리한 뒤 USB 한 개로 압축하는 것과 비슷해요. 파라미터를 세보면 FFN이 블록의 약 67%, 거의 2/3를 차지합니다. Geva 2021은 이걸 key-value memory로 해석해서 '파리는 프랑스의 수도' 같은 사실적 지식이 FFN에 저장된다고 분석했어요. 후속 연구 ROME, MEMIT은 FFN의 특정 행을 수정해서 LLM의 사실 지식을 편집하는 데 성공했습니다. 그리고 두 번째 핵심 부품, Residual. 이건 4주차 ResNet 그대로예요. y = x + Sublayer(x). 백프로파게이션 시 chain rule에서 '+1'이 곱셈 chain을 우회하는 직통 경로를 만들어서 기울기 소실을 막습니다. 한 블록 안에 residual이 두 번 — Attention sub-layer와 FFN sub-layer 각각에 — 들어갑니다.
+  </aside>
+</section>
+
+<!-- ===== Slide 3-2: Post-LN vs Pre-LN ===== -->
+<section>
+  <h2>LayerNorm 위치 — Post-LN → Pre-LN → RMSNorm + SwiGLU</h2>
+  <div class="two-col">
+    <div>
+      <h3>Vaswani 2017 (Post-LN)</h3>
+      <ul>
+        <li>y = LayerNorm(x + Sublayer(x))</li>
+        <li>BatchNorm은 가변 길이·작은 배치·padding으로 NLP에 부적합</li>
+        <li>깊을수록 출력 layer gradient amplification 누적 → 발산</li>
+        <li>조심스러운 warmup 필수 — 6층은 OK, 24층부터 까다로움</li>
+      </ul>
+    </div>
+    <div>
+      <h3>2024-2026 표준 (Pre-LN + RMSNorm + SwiGLU)</h3>
+      <ul>
+        <li>y = x + Sublayer(<strong>LN</strong>(x)) — 정규화 다음 sub-layer</li>
+        <li>Warmup 거의 불필요 → GPT-3 96층·Llama 80층 가능</li>
+        <li><strong>RMSNorm</strong>: 평균 빼기 생략, 7-64% 빠름</li>
+        <li><strong>SwiGLU</strong>: Swish(xW_g)⊙xW_u — perplexity 일관 개선</li>
+      </ul>
+    </div>
+  </div>
+  <img src="/diagrams/week-6/ffn-residual-3.png" class="slide-img" alt="Post-LN vs Pre-LN 블록 비교" style="max-height: 28vh;">
+  <div class="insight-box">
+    Llama·Mistral·Gemma·Qwen·PaLM·DeepSeek-V3 — 2024-2026 거의 모든 오픈소스 LLM이 RMSNorm + SwiGLU. 골격은 그대로, 디테일만 진화.
+  </div>
+  <aside class="notes">
+    마지막 부품, LayerNorm. 2주차에서 배운 BatchNorm을 NLP에 그대로 쓰면 안 됩니다. 첫째 가변 길이 시퀀스 + padding 때문에 통계가 왜곡되고, 둘째 batch가 작으면 통계가 noisy하고, 셋째 학습-추론 mismatch가 안정성을 해쳐요. PowerNorm 분석에 따르면 BN으로는 Transformer 학습이 불안정합니다. 그래서 Layer Normalization을 씁니다 — batch 차원 대신 한 sample 안의 feature 차원을 따라 평균과 분산을 계산해요. Batch 크기와 무관하고 padding 처리도 쉽습니다. 그런데 LayerNorm의 위치가 결정적이에요. Vaswani 원본은 Post-LN — residual을 더한 다음에 LayerNorm을 적용합니다. 작동은 하는데 단점이 있어요. Xiong 2020의 mean field 분석에 따르면 Post-LN에서는 출력에 가까운 layer의 gradient가 매우 크고, 깊을수록 이 amplification이 누적됩니다. BERT-base 12층까진 견디지만 GPT-3 96층으론 못 갑니다. 학습 시작 시 조심스러운 warmup이 필수예요. 해법은 한 줄 위치 변경입니다 — LayerNorm을 sub-layer 앞에 둡니다. y = x + Sublayer(LN(x)). 이걸 Pre-LN이라고 부르는데, gradient가 초기부터 well-behaved해서 warmup이 거의 필요 없고, GPT-3 96층, Llama 3 80층, DeepNet 1000층 학습 성공의 비결이 됐어요. GPT-2 이후 거의 모든 LLM이 Pre-LN을 씁니다. 한 발 더 나간 게 RMSNorm입니다. Zhang & Sennrich 2019의 가설은 'LayerNorm 효과는 거의 전부 re-scaling에서 나오고, 평균 빼기는 불필요하다'였어요. 평균 계산을 생략하니 7-64% 더 빠르고, 학습 가능 파라미터도 절반. 성능은 동등하거나 약간 우위. Llama 1·2·3, Mistral, Gemma, Qwen, PaLM, DeepSeek-V3 — 2024-2026 거의 모든 오픈소스 LLM이 RMSNorm을 씁니다. FFN의 ReLU도 진화했어요. GPT-2 이후 GELU, 2020년 Shazeer가 GLU 변형을 제안한 뒤로는 SwiGLU가 표준입니다. 두 개의 선형층 출력 중 하나를 gate, 다른 하나를 value로 써서 element-wise 곱하는 구조예요. Shazeer 본인은 논문에서 '왜 잘 되는지 우리도 모른다, 신의 자비로 돌리겠다'고 솔직하게 적었습니다. 경험적으로 perplexity가 일관되게 낮아져서 모두 채택했죠. 정리하면 — 골격은 8년째 같습니다. Attention + FFN + Residual + Norm. 부품의 디테일만 진화하고 있어요.
+  </aside>
+</section>
+
+<!-- ===== Group 4 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 4</div>
+  <h2 style="margin-top: 0.2em;">BERT vs GPT — 같은 뿌리, 두 갈래</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">Mask 행렬 한 줄 차이가 만든 두 패러다임. 그리고 디코더-only의 승리.</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">MLM</span>
+    <span class="tag">Causal LM</span>
+    <span class="tag">ICL</span>
+    <span class="tag">RLHF/DPO</span>
+    <span class="tag">ModernBERT</span>
+  </p>
+</section>
+
+<!-- ===== Slide 4-1: Mask 행렬 ===== -->
+<section>
+  <h2>Mask 행렬 한 줄 차이가 만든 두 패러다임</h2>
+  <div class="two-col">
+    <div>
+      <ul>
+        <li><strong>BERT (인코더)</strong>: mask = 0 — 모든 위치가 모든 위치를 본다 (양방향)</li>
+        <li><strong>GPT (디코더)</strong>: mask = 상삼각 -∞ — 각 위치는 자신과 이전만 본다 (causal)</li>
+        <li>같은 Transformer 공식, mask M만 다름</li>
+        <li>4주차 Transfer Learning 패러다임을 NLP로 — 라벨 없는 인터넷 텍스트가 사전학습 데이터</li>
+      </ul>
+    </div>
+    <div>
+      <img src="/diagrams/week-6/bert-gpt-3.png" class="slide-img" alt="BERT vs GPT mask 행렬 비교">
+    </div>
+  </div>
+  <div class="formula-box">
+    \[ \text{Attention}(Q,K,V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V \]
+  </div>
+  <aside class="notes">
+    2018년에 두 연구팀이 거의 동시에 비슷한 발견을 합니다 — 인코더만 따로 떼어내거나, 디코더만 따로 떼어내도 강력한 모델이 만들어진다. 한쪽은 OpenAI의 GPT-1(6월), 다른 한쪽은 Google의 BERT(10월)입니다. 같은 Transformer 뿌리에서 갈라졌지만 정반대 방향이에요. 핵심 차이가 이 한 장에 다 들어 있습니다 — Attention mask 행렬. BERT는 모두 1인 행렬을 씁니다. 모든 위치가 모든 위치를 본다는 뜻이에요. 양방향이죠. GPT는 하삼각 행렬 — 위쪽이 -∞로 가려져서 각 위치가 자기 자신과 이전만 봅니다. 인과 마스크라고 불러요. 수식으로 쓰면 똑같은 Attention 공식인데 softmax 들어가기 전 점수에 M을 더하느냐 마느냐 차이입니다. 이 한 줄의 차이가 두 모델을 완전히 다른 방향으로 갈라놓습니다. 그리고 두 모델 모두 4주차 Transfer Learning의 아이디어를 NLP로 가져왔어요 — ImageNet 같은 대규모 사전학습 + 작업별 미세조정. 다만 결정적 차이는 라벨이 거의 없는 인터넷 텍스트를 사전학습 데이터로 쓸 수 있다는 점입니다.
+  </aside>
+</section>
+
+<!-- ===== Slide 4-2: MLM vs Causal LM ===== -->
+<section>
+  <h2>MLM vs Causal LM — 학습 목표와 응용의 갈림</h2>
+  <div class="two-col">
+    <div>
+      <h3>BERT — 빈칸 채우기 (MLM)</h3>
+      <ul>
+        <li>입력 토큰 15%를 [MASK]·랜덤·유지 (80/10/10)로 가려 양방향 문맥 추론</li>
+        <li>NSP도 함께 (RoBERTa는 NSP 제거)</li>
+        <li>[CLS] 위치 출력 + 분류 헤드 → 감정·NER·QA</li>
+        <li>110M(Base) ~ 340M(Large), BookCorpus + Wikipedia</li>
+      </ul>
+    </div>
+    <div>
+      <h3>GPT — 다음 단어 예측 (Causal LM)</h3>
+      <ul>
+        <li>L = -Σ log P(x_t | x_&lt;t) — 가장 단순한 자기지도 신호</li>
+        <li>GPT-2 1.5B에서 zero-shot 출현 — 'Translate to French:'만 줘도 번역</li>
+        <li>GPT-3 175B에서 In-Context Learning — 프롬프트 예시 몇 개로 새 작업</li>
+        <li>한 토큰씩 자기회귀 생성 — 이전 출력이 다음 입력</li>
+      </ul>
+    </div>
+  </div>
+  <div class="insight-box">
+    BERT는 '문맥 이해', GPT는 '생성' — 같은 블록이지만 학습 신호 한 줄 차이가 모델의 성격을 결정.
+  </div>
+  <aside class="notes">
+    두 모델의 학습 목표를 보면 왜 갈라졌는지 명확해집니다. BERT는 Masked Language Modeling — Cloze test, 빈칸 채우기 시험이라고 보면 돼요. 입력 토큰 15%를 무작위로 골라 80%는 [MASK]로, 10%는 랜덤 다른 단어로, 10%는 그대로 둡니다. 이 80/10/10 비율이 이유가 있어요 — 사전학습엔 [MASK]가 자주 등장하는데 미세조정엔 절대 안 나옵니다. 모델이 '[MASK] 자리에 답이 있다'고 외우면 미세조정 때 혼란을 겪어요. 그래서 10% 랜덤 치환과 10% 유지를 섞어서 모델이 어느 토큰이든 항상 의심하고 표현을 갱신하도록 강제합니다. 양방향 문맥을 자연스럽게 학습하죠 — 빈칸 채우려면 왼쪽도 오른쪽도 봐야 하니까. BERT는 미세조정 시 [CLS] 토큰 위치 출력에 작은 분류 헤드를 붙여서 감정 분석, 개체명 인식, 질의응답을 풉니다. GPT 쪽은 더 단순해요. Causal Language Modeling — 다음 토큰의 확률을 최대화. L = -Σ log P(x_t | x_<t). '이전까지 보고 다음 단어 맞춰라'라는 가장 자연스러운 자기지도 신호입니다. 인터넷 텍스트를 그대로 학습에 쓸 수 있어요. GPT-1은 117M으로 시작했는데, GPT-2가 1.5B로 커졌을 때 놀라운 일이 일어났습니다 — 미세조정 없이 zero-shot으로 번역, 요약, 질의응답을 합니다. 'Translate to French: hello world →'라고 입력하면 'bonjour le monde'가 나와요. 인터넷 텍스트에 이런 패턴이 충분히 들어있어서 '다음 단어 예측'이 자동으로 다양한 작업을 학습한 거죠. GPT-3 175B에서는 한 발 더 나가서 In-Context Learning — 프롬프트에 예시 몇 개만 넣으면 모델이 그 패턴을 따라합니다. 가중치 업데이트 없이요. 패러다임이 '모델을 작업에 맞춰 학습'에서 '프롬프트로 작업을 설명'으로 바뀐 거예요.
+  </aside>
+</section>
+
+<!-- ===== Slide 4-3: 디코더-only 수렴 ===== -->
+<section>
+  <h2>왜 디코더-only가 이겼나 — Fine-tune → Prompt → RLHF/DPO</h2>
+  <ul>
+    <li><strong>Stage 1 (2018-2020)</strong>: BERT Fine-tuning — 작업마다 별도 모델 사본</li>
+    <li><strong>Stage 2 (2020-2022)</strong>: GPT-3 Zero/Few-shot Prompting — 단일 LLM에 프롬프트만 바꿈</li>
+    <li><strong>Stage 3 (2022-)</strong>: InstructGPT → ChatGPT → RLHF/DPO — <strong>1.3B InstructGPT가 175B GPT-3 압도</strong> (사람 선호도)</li>
+    <li>디코더-only 승리 5요인: 생성=통합 인터페이스 + ICL 친화 + KV-cache 효율 + 단순 사전학습 신호 + GPT 성공의 관성</li>
+    <li>그러나 BERT는 안 죽었다 — 검색·임베딩·RAG retriever (ModernBERT 2024-12), 2025년 인코더-디코더 재평가</li>
+  </ul>
+  <img src="/diagrams/week-6/bert-gpt-6.png" class="slide-img" alt="세 단계 패러다임 진화" style="max-height: 30vh;">
+  <div class="warning-box">
+    GPT-4 / Claude 3-4 / Llama 2-4 / Gemini / DeepSeek / Mistral — 2024-2026 frontier가 전부 디코더-only. RAG는 BERT 계열 retriever + 디코더 LLM 하이브리드.
+  </div>
+  <aside class="notes">
+    NLP 작업 적용 방식 자체가 세 단계로 진화했습니다. Stage 1, 2018-2020년 BERT 시대는 task-specific fine-tuning이에요. 거대 코퍼스로 BERT를 사전학습하고, 작업별 라벨 데이터로 [CLS] 위에 분류 헤드를 붙여 미세조정합니다. 회사가 100가지 분류 작업을 다루면 BERT 사본 100개를 운영해야 하는 부담이 있죠. Stage 2, 2020-2022년 GPT-3 시대는 이걸 뒤집습니다. 단일 LLM에 프롬프트만 바꿔서 모든 작업을 풀어요. 모델 사본 0개. 단점은 거대 모델이 필요하다는 것과 prompt engineering이 새 기술이 됐다는 점입니다. Stage 3, 2022년부터의 ChatGPT 시대는 InstructGPT가 연 길입니다. 3단계 학습 — SFT(사람이 작성한 지시-응답 미세조정), Reward Model 학습, RLHF로 보상 모델 점수 최대화. 놀라운 결과는 1.3B InstructGPT가 175B GPT-3보다 사람 선호도에서 더 좋다는 거였어요. 100배 작은 모델이요. '크기보다 정렬이 더 효율적'이라는 교훈입니다. 2023년 DPO는 PPO 없이 선호 데이터에서 직접 LM을 최적화하는 더 단순한 방법으로 RLHF 표준이 됐습니다. 그래서 왜 디코더-only가 이겼냐? 다섯 가지 이유가 누적됐어요 — 생성이 통합 인터페이스, ICL과 친화적, KV-cache 효율, 사전학습 신호 단순, GPT 성공의 관성. GPT-4, Claude 3-4, Llama 2-4, Gemini, DeepSeek, Mistral — 2024-2026 frontier가 전부 디코더-only예요. 그런데 BERT가 죽었냐? 아닙니다. 검색·임베딩·RAG retriever에서 오히려 더 중요해졌어요. Sentence-BERT, ColBERT가 표준이고, 2024년 12월 ModernBERT가 본격 후계자로 등장했습니다. 2025년에는 인코더-디코더가 같은 파라미터 예산에서 더 좋은 추론 효율을 낸다는 연구도 나옵니다 — 역사는 다시 한 바퀴 돌고 있어요.
+  </aside>
+</section>
+
+<!-- ===== Group 5 Divider ===== -->
+<section class="center group-divider">
+  <div class="group-num">PART 5</div>
+  <h2 style="margin-top: 0.2em;">Scaling Law — 왜 LLM은 폭발했나</h2>
+  <p style="font-size: 0.85em; margin-top: 1em;">Kaplan → Chinchilla → over-train → test-time compute. 스케일의 축이 4번 바뀌었다.</p>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1em;">
+    <span class="tag">Kaplan 2020</span>
+    <span class="tag">Chinchilla 2022</span>
+    <span class="tag">Llama 3 over-train</span>
+    <span class="tag">o1/o3</span>
+  </p>
+</section>
+
+<!-- ===== Slide 5-1: Kaplan → Chinchilla ===== -->
+<section>
+  <h2>Kaplan 2020 → Chinchilla 2022 — 멱법칙의 두 라운드</h2>
+  <ul>
+    <li><strong>Kaplan 2020</strong>: L(N), L(D), L(C) 모두 멱법칙 — '두 배 키우면 항상 같은 비율로 좋아진다' (log-log 직선)</li>
+    <li>Kaplan 결론: 큰 모델이 sample-efficient → N에 투자 (GPT-3 175B / 300B 토큰, 파라미터당 1.7토큰)</li>
+    <li><strong>Chinchilla 2022</strong>: 400+ 모델 학습 결과 → N* ∝ C^0.5, D* ∝ C^0.5 — <strong>N과 D를 1:1로 키워라</strong></li>
+    <li>경험칙: 파라미터 1개당 약 <strong>20 토큰</strong> = compute-optimal 기준선</li>
+    <li>증거: <strong>70B Chinchilla</strong>(1.4T 토큰) vs <strong>280B Gopher</strong>(300B 토큰) — 같은 컴퓨트로 MMLU 7%p 차이 압도</li>
+  </ul>
+  <div class="formula-box">
+    \[ L(N) \approx \left(\tfrac{N_c}{N}\right)^{0.076}, \quad L(D) \approx \left(\tfrac{D_c}{D}\right)^{0.095}, \quad C \approx 6 N D \]
+  </div>
+  <div class="insight-box">
+    '머리 좋은 학생이라도 책 한 권만 보고는 시험을 잘 볼 수 없다' — Kaplan의 N 편중은 데이터 부족 가정에서 잘못된 권고였다.
+  </div>
+  <aside class="notes">
+    GPT-2 1.5B에서 GPT-3 175B로 100배 커진 게 그냥 'OpenAI가 돈이 많아서'가 아니에요. 2020년 OpenAI Kaplan 팀이 발견한 Scaling Law가 청사진을 줬습니다. 팀은 파라미터 768개부터 15억까지, 데이터 2200만 토큰부터 230억까지, 7차수에 걸쳐 수백 개 Transformer를 학습시켜서 손실이 어떻게 변하는지 관찰했어요. 결과는 놀랍도록 단순했습니다 — 손실이 모델 크기 N, 데이터 양 D, 컴퓨트 C 각각에 대해 멱법칙을 따랐어요. 즉 '두 배 키우면 항상 같은 비율로 좋아진다'. 키를 1배 → 2배 → 4배로 늘릴 때 시험 오답이 100 → 90 → 81로 매번 0.9배씩 줄어드는 식이에요. 학습 컴퓨트는 C ≈ 6·N·D로 어림셈할 수 있어요. Kaplan의 결론은 '큰 모델이 sample-efficient하니 컴퓨트의 대부분을 N에 투자해라'였습니다. 그래서 GPT-3가 175B 파라미터를 단 300B 토큰으로 학습됐어요 — 파라미터당 1.7토큰. 그런데 2022년 DeepMind Hoffmann 팀이 정반대 결론을 냈어요. 70M부터 16B까지 400개 이상 모델을 다양한 조합으로 학습시킨 결과, 같은 컴퓨트에서 N과 D를 1:1로 키워야 손실이 최소화된다. 경험칙으로 '파라미터 1개당 약 20 토큰'이 compute-optimal 기준선입니다. 증거가 충격적이었어요 — 70B Chinchilla(1.4T 토큰)가 같은 컴퓨트로 학습한 280B Gopher(300B 토큰)를 MMLU 7%p 차이로 압도했어요. 모델은 4배 작지만 데이터는 4배 많았죠. 'Kaplan의 결론은 데이터 부족 가정에서 잘못된 권고였다'는 게 결론입니다.
+  </aside>
+</section>
+
+<!-- ===== Slide 5-2: 2024-2026 ===== -->
+<section>
+  <h2>2024-2026 — 축이 바뀌었다</h2>
+  <ul>
+    <li><strong>Llama 3 over-train</strong>: 8B/405B 모두 15T 토큰 — Chinchilla optimal의 75배. 학습 손해 + 추론 영구 이득</li>
+    <li><strong>Data Wall</strong>: 인터넷 공개 텍스트가 2026-2032년 학습 수요와 만난다 → 합성 데이터·model collapse 위험</li>
+    <li><strong>Test-Time Compute 새 축</strong>: o1/o3/DeepSeek-R1 — '답하기 전 더 오래 생각'. o1 AIME 74% → o3 96.7%</li>
+    <li><strong>Emergent Ability 논쟁</strong>: Wei 2022 '갑자기 점프' vs Schaeffer 2023 'metric 착시' — 둘 다 옳다</li>
+    <li>스케일은 죽지 않았다, 축이 바뀌었다 — 학습 컴퓨트에서 추론 컴퓨트로</li>
+  </ul>
+  <img src="/diagrams/week-6/scaling-law-3.png" class="slide-img" alt="Emergent Ability 그래프" style="max-height: 28vh;">
+  <div class="insight-box">
+    2020 Kaplan 'N에' → 2022 Chinchilla 'N과 D 같이' → 2024 Llama 3 '추론 비용도' → 2024-25 o1/o3 '추론 시간도 새 축'. 매번 갱신, 큰 그림은 그대로.
+  </div>
+  <aside class="notes">
+    그런데 2024-2026 현재 풍경이 또 바뀌고 있어요. 첫째 Meta의 Llama 3 8B와 405B는 둘 다 15T 토큰으로 학습됐습니다. 8B 모델의 Chinchilla optimal은 200B인데 그 75배예요. 왜? 학습은 한 번이지만 추론은 매일 수십억 번 일어납니다. 작은 모델을 더 오래 학습하면 학습 비용은 손해지만 운영 비용이 영구적으로 싸져요. 'compute-optimal'이 학습 최적이지 총비용 최적은 아니라는 깨달음입니다. 둘째 Data Wall. Epoch AI 2024 분석에 따르면 인터넷 공개 텍스트가 2026-2032년 사이에 학습 수요와 만납니다. '데이터를 더 던지면 좋아진다'는 축이 한계에 다가가고 있어요. 대안은 합성 데이터인데, 수학·코딩처럼 정답 검증 가능한 영역엔 효과적이지만 일반 글쓰기는 model collapse 위험이 있어요. 셋째이자 가장 큰 변화 — Test-Time Compute가 새 스케일링 축으로 등장했어요. OpenAI o1, o3, DeepSeek-R1은 모두 같은 발상입니다. 답하기 전 더 오래 생각하게 한다. o1은 AIME 단일 응답 74%인데 reranking 시 93%, o3는 2024년 AIME에서 96.7%를 받았어요. 같은 모델로도 추론 시간을 10배 늘리면 성능이 크게 오른다는 게 새 멱법칙이 되고 있습니다. 그리고 Emergent Ability 논쟁이 있어요. Wei 2022는 '특정 규모를 넘으면 능력이 갑자기 나타난다' — chain-of-thought, instruction following 같은 능력이 작은 모델에선 거의 0%다가 임계점에서 50-80%로 점프한다고 주장했습니다. 물이 99°C까지는 그냥 뜨거운 물이지만 100°C에서 갑자기 기체가 되는 것처럼요. Schaeffer 2023은 '이건 모델 성질이 아니라 metric 성질이다'라고 반박했어요. Exact Match 같은 비선형 metric을 쓰면 점프가 보이지만 Edit Distance 같은 연속 metric을 쓰면 부드러운 곡선이 나옵니다. 두 입장 모두 옳습니다. 핵심 메시지 — 스케일은 죽지 않았어요. 축이 바뀌었습니다.
+  </aside>
+</section>
+
+<!-- ===== Closing ===== -->
+<section class="center">
+  <h2>6주 정리 — 한 직선의 이야기</h2>
+  <ul style="display: inline-block; text-align: left; margin-top: 0.5em;">
+    <li><strong>W1</strong> 선형/로지스틱 회귀 → <strong>W2</strong> 뉴런/역전파로 일반화</li>
+    <li><strong>W3-4</strong> CNN/ResNet (Skip Connection) — Vision 특화</li>
+    <li><strong>W5</strong> RNN/LSTM/Attention — Sequence 처리</li>
+    <li><strong>W6</strong> Transformer = Attention만 남기다 → BERT/GPT → LLM 폭발</li>
+  </ul>
+  <p style="font-size: 0.7em; color: #94a3b8; margin-top: 1.6em;">
+    <span class="tag">Transformer</span>
+    <span class="tag">Self-Attention</span>
+    <span class="tag">디코더-only</span>
+    <span class="tag">Scaling Law</span>
+  </p>
+  <div class="insight-box" style="margin-top: 1.5em; text-align: left;">
+    8년이 지나도 Vaswani 2017의 골격은 변하지 않았다 — RMSNorm·RoPE·GQA·SwiGLU·Flash Attention 같은 디테일만 진화. 이걸 이해했다는 건 현대 AI의 척추를 봤다는 뜻이다.
+  </div>
+  <aside class="notes">
+    6주 동안 우리는 한 가지 큰 그림을 그렸습니다. 1주차에서 AI/ML/DL을 구분하고 선형·로지스틱 회귀로 시작해서, 2주차에 그 로지스틱 회귀를 뉴런으로 일반화하고 역전파로 학습했어요. 3-4주차는 그 신경망을 이미지에 특화시켜서 CNN과 ResNet을 봤고, 5주차에서 시퀀스 데이터로 넘어가서 RNN과 LSTM, 그리고 attention을 만났습니다. 오늘 6주차는 그 attention만 남기고 RNN을 빼면 어떤 일이 생기는지 봤어요. Self-Attention, FFN, Residual, LayerNorm이라는 네 부품으로 만든 Transformer 블록이 BERT와 GPT로 갈라졌고, GPT 계열이 Scaling Law를 따라 100배씩 커지면서 ChatGPT, Claude, Gemini 같은 LLM 시대를 열었습니다. 4주차에서 본 Transfer Learning과 Residual Connection이 6주차에서 사전학습 패러다임과 Transformer 블록으로 그대로 살아 있다는 걸 봤죠. 8년이 지난 지금도 Vaswani 2017의 골격은 변하지 않았어요 — RMSNorm, RoPE, GQA, SwiGLU, Flash Attention 같은 디테일만 진화했습니다. 이걸 이해했다는 건 현대 AI의 척추를 봤다는 뜻이에요. 다음 단계로 가고 싶은 분은 두 갈래가 열려 있습니다. 하나는 modality 확장 — Vision Transformer, multimodal LLM, diffusion 모델. 다른 하나는 정렬 — RLHF, DPO, reasoning RL. 6주 커리큘럼은 여기서 끝나지만, 우리가 본 토큰화부터 Scaling Law까지의 흐름이 다음 어떤 모델을 보더라도 출발선이 될 겁니다. 6주 동안 함께 따라와주셔서 감사합니다.
+  </aside>
+</section>
+
+<!-- ===== Next Steps Bridge ===== -->
+<section class="center">
+  <h2 style="color: var(--accent2);">Next — 두 갈래</h2>
+  <div class="two-col" style="margin-top: 1em;">
+    <div>
+      <h3>Modality 확장</h3>
+      <ul>
+        <li>Vision Transformer (ViT)</li>
+        <li>Multimodal LLM (GPT-4o, Gemini)</li>
+        <li>Diffusion 모델 (Stable Diffusion, DALL-E)</li>
+      </ul>
+    </div>
+    <div>
+      <h3>정렬 / Reasoning</h3>
+      <ul>
+        <li>RLHF / DPO 심화</li>
+        <li>o1/o3 reasoning RL</li>
+        <li>Constitutional AI, RLAIF</li>
+      </ul>
+    </div>
+  </div>
+  <div class="insight-box" style="margin-top: 1.5em; text-align: left;">
+    오늘 본 Self-Attention은 Vision·Speech·Code·Biology에서도 자라난 공통 백본이고, 오늘 본 Scaling Law는 다음 시대의 LLM을 이해하는 출발선이다.
+  </div>
+  <aside class="notes">
+    여기까지가 6주 커리큘럼의 끝이지만, 다음 단계로 가고 싶은 분은 두 갈래가 열려 있습니다. 하나는 modality 확장이에요. Vision Transformer(ViT)는 이미지를 16×16 patch로 잘라 시퀀스로 만들고 self-attention을 적용해서 CNN을 위협했죠. GPT-4o, Gemini 같은 multimodal LLM은 텍스트와 이미지·음성을 통합 토큰으로 처리합니다. Diffusion 모델은 noise에서 이미지를 복원하는 다른 패러다임인데 내부에 attention이 들어 있어요. 다른 갈래는 정렬과 reasoning입니다. 오늘 짧게 언급한 RLHF와 DPO를 더 깊이 들어가면 Constitutional AI(Anthropic), RLAIF(Google) 같은 길이 있고, o1/o3 같은 reasoning 모델은 RL로 'chain-of-thought'를 내재화하는 새 방향이에요. 이미지에서 텍스트로, 그리고 다시 multimodal로 — 도메인이 바뀌어도 self-attention과 transformer 블록은 공통 백본으로 남아 있습니다. 그래서 오늘 배운 골격이 다음 어떤 모델을 보더라도 출발선이 될 겁니다.
+  </aside>
+</section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    controls: true,
+    progress: true,
+    history: true,
+    center: false,
+    transition: 'slide',
+    plugins: [ RevealNotes, RevealMarkdown, RevealMath.KaTeX ],
+  });
+</script>
+</body>
+</html>

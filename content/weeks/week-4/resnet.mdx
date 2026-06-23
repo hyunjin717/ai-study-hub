@@ -1,0 +1,366 @@
+
+## 이 토픽을 공부하는 이유
+
+[3주차 CNN](/week/3/cnn)의 마지막에서 우리는 이런 결론에 도달했다: **"깊이가 답이다."** $3 \times 3$ 작은 필터를 여러 층 쌓으면 큰 필터 하나보다 효율적이고, <Term id="vggnet">VGGNet</Term>(2014년 옥스퍼드 VGG 그룹이 발표한 CNN으로, 3×3 필터만으로 19층까지 깊게 쌓아 깊이의 중요성을 증명한 모델)이 19층까지 쌓아 이를 증명했다.
+
+그렇다면 자연스러운 질문이 따라온다: **"깊이가 답이라면, 56층, 100층, 1000층까지 무한정 쌓으면 더 좋아질까?"**
+
+답은 놀랍게도 **"아니다"**이다. 단순히 층을 더 쌓은 56층 네트워크가 20층 네트워크보다 학습 에러조차 더 높다는 현상이 발견되었다. 더 이상한 것은, 이것이 우리가 [2주차에서 배운](/week/2/overfitting) <Term id="overfitting">과적합</Term>(학습 데이터를 외워버려서 새로운 데이터에서는 성능이 떨어지는 현상)으로 설명되지 않는다는 점이다. 과적합이라면 학습 에러는 낮아야 하는데, 학습 에러 자체가 높다.
+
+이 토픽에서는 이 모순(degradation problem, 성능 저하 문제)이 무엇이고, 2015년 Microsoft Research Asia의 Kaiming He 팀이 단 한 줄의 수식 $H(x) = F(x) + x$로 이 문제를 해결한 과정을 따라간다. 이 한 줄이 바꾼 것은 vision뿐만이 아니다 — 오늘날 GPT, Stable Diffusion, 모든 거대 모델 안에서 이 구조가 반복되고 있다.
+
+<Cite id="resnet2015" />
+
+---
+
+## 성능 저하 문제 (Degradation Problem)
+
+### 문제: "층을 더 쌓으면 정말 항상 좋아지는가?"
+
+[VGGNet](/week/3/cnn)은 19층까지 쌓아 ImageNet에서 큰 성능 향상을 보였다. 그렇다면 56층, 100층은 어떨까?
+
+상식적으로는 이래야 한다: 더 깊은 네트워크는 얕은 네트워크의 **상위집합(superset, 어떤 집합이 다른 집합을 포함하는 관계)**이다. 즉, 얕은 네트워크가 표현할 수 있는 모든 함수는 더 깊은 네트워크도 표현할 수 있어야 한다. 추가된 층들이 단순히 입력을 그대로 출력하는 <Term id="identity-mapping">항등 함수</Term>(identity function — 입력이 그대로 출력으로 나가는 함수, 수학적으로 $f(x) = x$. 마치 거울처럼 들어온 것이 그대로 나가는 변환)가 되기만 해도, 깊은 네트워크는 최소한 얕은 네트워크와 같은 성능을 내야 한다.
+
+하지만 실제로는 그렇지 않다.
+
+### 시도: "더 좋은 초기화와 정규화로 해결하자"
+
+2010년대 초반, 깊은 네트워크의 학습이 어렵다는 것은 이미 알려져 있었다. 가장 큰 원인은 <Term id="vanishing-gradient">기울기 소실</Term>(vanishing gradient — 역전파 과정에서 기울기가 층을 거칠수록 점점 작아져 결국 0에 가까워지는 현상. 0에 가까운 기울기는 "이 가중치를 어떻게 바꿔야 하는지"의 신호가 거의 사라진 상태)이었다. 이를 완화하기 위해 두 가지 큰 발전이 있었다:
+
+1. **Xavier/He 초기화** — 각 층의 가중치를 적절한 분산(데이터가 평균으로부터 얼마나 퍼져 있는지를 나타내는 값)으로 초기화하여 기울기가 너무 빨리 사라지거나 폭발하지 않게 함.
+2. **<Term id="batch-normalization">배치 정규화</Term>**(Batch Normalization, 2015 — 한 번에 학습에 쓰는 데이터 묶음(배치) 단위로 각 층의 출력을 평균 0, 분산 1로 맞춰주는 기법) — 학습 안정화.
+
+이 두 기법을 쓰면 30층 정도까지는 학습이 되었다. 그래서 사람들은 "이제 깊이의 한계는 사라졌다"고 생각했다.
+
+<Cite id="batch-norm2015" />
+
+### 한계: "그런데 학습 에러가 더 높다"
+
+He 팀이 실험한 결과는 충격적이었다. 같은 데이터(CIFAR-10 — 32×32 크기의 작은 컬러 이미지 6만 장으로 10가지 사물을 구분하는 데이터셋), 같은 옵티마이저(<Term id="gradient-descent">경사하강법</Term> 계열의 학습 알고리즘)로 plain network(skip 없는 평범한 CNN)를 학습했을 때:
+
+| 모델 | 학습 에러 (CIFAR-10) | 테스트 에러 |
+|------|---------------------|------------|
+| 20층 plain net | 낮음 | 낮음 |
+| 56층 plain net | **20층보다 높음** | 20층보다 높음 |
+
+핵심은 **학습 에러 자체가 더 높다**는 점이다. 과적합이라면 학습 에러는 낮고 테스트 에러만 높아야 한다. 이건 다른 문제다.
+
+이 현상이 가지는 이론적 모순을 다시 풀어보자: 56층 네트워크의 추가된 36개 층이 모두 "입력을 그대로 출력하는 항등 함수"가 되기만 해도, 56층은 최소한 20층과 같은 성능을 내야 한다. 그런데 그렇게 되지 않는다. 즉, **"항등 함수를 학습하는 것조차 어렵다"**는 것이 문제의 본질이다.
+
+이것을 He 팀은 **<Term id="degradation-problem">성능 저하 문제</Term>**(degradation problem — 단순히 층을 더 쌓을 때 학습 에러가 오히려 증가하는 현상. 과적합과는 다른, 최적화 자체의 어려움)라고 명명했다.
+
+![Plain Network 학습 곡선 비교 — x축 epoch(전체 학습 데이터를 한 번 다 본 횟수), y축 training error. 20층은 빠르게 수렴하고 낮은 에러로 안착, 56층은 처음부터 끝까지 20층보다 높은 에러 유지. CIFAR-10 데이터셋 기준](/diagrams/week-4/resnet-1.png)
+
+### 해결: "최적화 난이도가 본질적 문제"
+
+He 팀의 진단: 깊은 네트워크가 표현 능력은 충분하지만, **그 능력에 도달하는 가중치를 찾는 것 — 즉 경사하강법으로 좋은 해를 발견하는 것 — 이 어렵다.** 깊을수록 손실 함수의 표면이 복잡해지고, 항등 함수 같은 "쉬운 해"조차 찾기 어려운 험준한 지형이 된다.
+
+비유하자면, 아주 넓고 깊은 미로에서 출구를 찾는 상황이다. 미로 안 어딘가에 출구가 있다는 것(표현 능력 충분)은 알지만, 그 출구로 가는 길을 더듬어 찾는 것(경사하강법으로 가중치 탐색)이 미로가 커질수록 기하급수적으로 어려워진다.
+
+이 문제를 직접 정공법으로 해결하려 하지 말고, **"네트워크 구조를 바꿔서 항등 함수를 자명하게 만들자"**는 발상의 전환이 ResNet의 출발점이다.
+
+<Cite id="resnet2015" />
+
+### 현재 트렌드
+
+degradation problem은 단지 vision의 문제가 아니었다. 이후 RNN, Transformer 같은 다른 아키텍처에서도 깊이를 늘릴 때 동일한 패턴이 관찰되었다. 모든 현대 깊은 네트워크는 이 문제를 의식하고 설계된다.
+
+---
+
+## Residual Block: $H(x) = F(x) + x$
+
+### 문제: "어떻게 항등 함수를 쉽게 학습하게 만들까?"
+
+학습이 어려운 이유가 "항등 함수도 학습 못 함"이라면, 발상의 전환은 다음과 같다:
+
+> **네트워크가 직접 $H(x)$(원하는 출력)를 학습하지 말고, 잔차(residual, 원하는 결과에서 입력을 뺀 나머지) $F(x) = H(x) - x$만 학습하게 만들자.**
+
+여기서 "잔차"라는 단어를 풀어 보자. 통계학에서 잔차는 "예측값과 실제값의 차이"를 뜻한다. 여기서도 비슷하게 "원하는 출력 $H(x)$에서 입력 $x$를 뺀 나머지"를 잔차라고 부른다. 즉, 네트워크는 "출력 전체"를 만드는 게 아니라 "입력에 더해줄 보정값"만 학습하면 된다.
+
+### 시도: "입력을 출력에 직접 더해주자"
+
+$H(x) = F(x) + x$라는 구조를 생각해 보자. 여기서 $F(x)$는 몇 개 층(예: $3 \times 3$ Conv 두 개)을 통과한 결과이고, $x$는 입력을 그대로 가져온 값이다. 둘을 더한 것이 블록의 최종 출력이다.
+
+$$
+H(x) = F(x) + x
+$$
+
+이 수식이 의미하는 바를 풀어 보자. 만약 어떤 위치에서 "이 블록은 아무것도 하지 않는 것이 최선"이라고 학습이 결정된다면, 네트워크는 $F(x) = 0$이 되도록 가중치를 학습하면 된다. 그러면 출력은 $0 + x = x$가 되어 자명하게 항등 함수가 된다.
+
+가중치를 0 근처로 보내는 것은 매우 쉬운 학습이다 — 가중치가 너무 커지지 않게 페널티를 주는 정규화(<Term id="weight">가중치</Term>의 크기를 손실에 추가해서 작은 가중치를 선호하게 만드는 기법)가 자연스럽게 가중치를 작게 만들고, 초기화부터 가중치는 0 근처에서 시작하기 때문이다. 따라서 **"항등 함수"라는 해가 학습 시작점 근처에 있게 되는 것**이다.
+
+이것이 핵심 직관이다: **plain net에서는 항등 함수가 멀리 있는 어려운 해이지만, residual block에서는 항등 함수가 가까이 있는 쉬운 해가 된다.**
+
+이 입력을 그대로 가져오는 화살표를 **<Term id="skip-connection">스킵 연결</Term>**(skip connection — 한두 개 층을 건너뛰어 입력을 직접 출력에 더해주는 지름길)이라고 부른다. <Term id="residual-connection">잔차 연결(residual connection)</Term>도 같은 뜻이다.
+
+직관적 비유: 시험에서 "처음부터 답을 새로 쓰는 것"보다 "답안에서 틀린 곳만 고치는 것"이 훨씬 쉽다. 입력 $x$가 이미 어느 정도 답에 가깝다고 보고, 거기에 더해줄 보정값 $F(x)$만 학습하면 되니까 네트워크의 일이 줄어든다.
+
+![Residual Block 구조도. 입력 x가 두 갈래로 분기: (1) 메인 경로 — Conv 3x3 → BN → ReLU → Conv 3x3 → BN, (2) skip 경로 — x를 그대로 전달. 두 경로가 (+) 기호에서 합쳐지고 마지막 ReLU 통과. 우측에 'F(x) + x' 라벨](/diagrams/week-4/resnet-2.png)
+
+### 한계: "차원이 다르면 어떻게 더하지?"
+
+$F(x)$와 $x$를 더하려면 두 텐서(다차원 숫자 배열)의 모양(shape — 가로·세로·채널 수)이 같아야 한다. 그런데 ResNet에서는 중간중간 채널 수를 늘리거나 공간 크기를 줄이는 다운샘플링(이미지의 가로세로 크기를 절반으로 줄이는 작업)이 일어난다. 이때는 $F(x)$가 $x$와 다른 shape이 되어 단순히 더할 수 없다.
+
+해결: 차원이 다른 경우에는 skip 경로에 $1 \times 1$ <Term id="convolution">합성곱</Term>을 추가하여 $x$의 차원을 맞춰준다. $1 \times 1$ 합성곱은 가로세로 크기는 그대로 두고 채널 수만 바꿔주는 도구다.
+
+$$
+y = F(x, \{W_i\}) + W_s \cdot x
+$$
+
+여기서 $W_s$는 skip 경로의 $1 \times 1$ 합성곱 가중치다. 이를 **projection shortcut**(투영 지름길 — 차원을 맞추기 위한 변환을 거치는 skip)이라고 부른다. 차원이 같을 때는 $W_s$ 없이 단순 덧셈인 **identity shortcut**(항등 지름길 — 변환 없이 그대로 더하는 skip)을 쓴다.
+
+### 해결: Basic Block과 Bottleneck Block
+
+ResNet은 두 가지 블록 변형을 사용한다.
+
+**<Term id="basic-block">Basic Block</Term>** (ResNet-18, ResNet-34용 — 3×3 합성곱 두 개로 이루어진 가장 단순한 잔차 블록):
+
+가장 단순한 형태로 $3 \times 3$ Conv 두 개를 쌓는다.
+
+| 단계 | 연산 |
+|------|------|
+| 1 | $3 \times 3$ Conv (채널 유지) |
+| 2 | BN(배치 정규화) + ReLU |
+| 3 | $3 \times 3$ Conv |
+| 4 | BN |
+| 5 | + skip(x) |
+| 6 | ReLU |
+
+**<Term id="bottleneck-block">Bottleneck Block</Term>**(ResNet-50/101/152용 — 1×1, 3×3, 1×1 세 개의 합성곱으로 구성된 블록. 1×1로 채널을 줄였다가 3×3 처리 후 다시 1×1로 복원하여 계산량을 절약하는 구조. "병목"이라는 이름은 가운데가 좁아지는 모양에서 따왔다):
+
+| 단계 | 연산 | 채널 수 |
+|------|------|------|
+| 1 | $1 \times 1$ Conv (축소) | 256 → 64 |
+| 2 | BN + ReLU | 64 |
+| 3 | $3 \times 3$ Conv | 64 → 64 |
+| 4 | BN + ReLU | 64 |
+| 5 | $1 \times 1$ Conv (복원) | 64 → 256 |
+| 6 | BN | 256 |
+| 7 | + skip(x) | 256 |
+| 8 | ReLU | 256 |
+
+(채널 수의 의미: 한 픽셀 위치에 몇 가지 종류의 특징을 동시에 담을지 — 256이면 256가지 패턴을 동시에 추적한다는 뜻이다.)
+
+Bottleneck의 핵심은 **계산량 절약**이다. $3 \times 3$ 합성곱을 256채널 그대로 하면 $3 \times 3 \times 256 \times 256 = 589{,}824$개 가중치가 필요하지만, 64채널로 줄였다 키우는 방식은 가운데 $3 \times 3$이 $3 \times 3 \times 64 \times 64 = 36{,}864$개로 약 16배 적다. 같은 계산 예산으로 더 깊게 쌓을 수 있다.
+
+비유하자면 큰 짐을 옮길 때, 그대로 들고 가는 것보다 작게 분해하여 옮긴 뒤 다시 조립하는 것이 효율적인 것과 같다.
+
+![Basic Block(좌) vs Bottleneck Block(우) 구조 비교. Basic은 3x3-3x3 두 단, Bottleneck은 1x1(축소)-3x3-1x1(복원) 세 단. 각 conv 옆에 채널 수 표기. skip은 두 경우 모두 입력에서 출력으로 곡선 화살표](/diagrams/week-4/resnet-3.png)
+
+<Cite id="resnet2015" />
+
+### 현재 트렌드
+
+ResNet 가족은 깊이별로 표준화되었다.
+
+| 모델 | 블록 유형 | 총 층 수 | 파라미터 수 | ImageNet top-5 에러 |
+|------|----------|---------|-----------|-------------------|
+| ResNet-18 | Basic | 18 | 11.7M (1170만 개) | ~10.0% |
+| ResNet-34 | Basic | 34 | 21.8M (2180만 개) | ~7.9% |
+| ResNet-50 | Bottleneck | 50 | 25.6M (2560만 개) | ~6.7% |
+| ResNet-101 | Bottleneck | 101 | 44.5M (4450만 개) | ~6.1% |
+| ResNet-152 | Bottleneck | 152 | 60.2M (6020만 개) | **4.49%** |
+
+(top-5 에러란? ImageNet은 1000가지 사물을 구분하는데, 모델이 가장 가능성 높다고 꼽은 5개 후보 안에 정답이 없을 확률을 말한다. 5개 후보 중에 정답이 있으면 맞았다고 친다.)
+
+ResNet 앙상블(여러 ResNet 모델의 예측을 합쳐서 더 좋은 결과를 내는 방법)은 ImageNet test top-5 에러 **3.57%**를 기록하여 ILSVRC 2015(ImageNet 대회 2015) 분류 부문 1위를 차지했다. 이는 사람의 top-5 에러로 추정되는 약 **5.1%**(<Cite id="russakovsky2015" />)를 처음으로 능가한 모델이었다 — AI가 이미지 분류에서 사람을 처음으로 추월한 역사적 순간이다.
+
+<Cite id="resnet2015" />
+
+---
+
+## 기울기 흐름: 왜 깊어도 학습되는가
+
+### 문제: "깊은 네트워크에서 기울기는 어떻게 흐르는가?"
+
+ResNet이 항등 함수를 쉽게 학습한다는 것은 알았다. 그런데 이것만으로는 100층, 1000층까지 학습되는 이유가 다 설명되지 않는다. 두 번째 핵심 효과는 **역전파 시 기울기 흐름**에 있다.
+
+[2주차에서 배운](/week/2/backprop) <Term id="backpropagation">역전파</Term>의 핵심은 <Term id="chain-rule">연쇄 법칙</Term>(chain rule — 합성함수의 미분을 각 단계의 미분의 곱으로 분해하는 규칙. "$f(g(x))$의 미분은 $f'$ 곱하기 $g'$" 같은 식)이다. 깊은 네트워크에서 입력 쪽 기울기를 구하려면 출력에서부터 모든 층의 미분값을 곱해 내려와야 한다.
+
+$$
+\frac{\partial L}{\partial x_l} = \frac{\partial L}{\partial x_L} \cdot \prod_{i=l}^{L-1} \frac{\partial x_{i+1}}{\partial x_i}
+$$
+
+여기서 $L$은 손실 함수, $x_l$은 $l$번째 층의 입력이다. 기호 $\partial$는 "편미분"이라고 읽으며, 여러 변수 중 하나만 살짝 바꿨을 때 결과가 얼마나 변하는지를 측정한다. $\prod$ (대문자 파이)는 "모두 곱하라"는 뜻이다.
+
+수식의 의미를 풀어보면: **입력 쪽 기울기 = 출력 쪽 기울기 × (각 층의 미분값을 차례로 모두 곱한 것).**
+
+문제는 이 곱셈이다. 각 항이 1보다 작으면 곱하면 곱할수록 0에 가까워지고(기울기 소실), 1보다 크면 폭발한다. 100층 네트워크에서 각 층 미분이 평균 0.9면 $0.9^{100} \approx 0.000027$ — 사실상 0이 되어 입력 쪽 가중치는 학습되지 않는다.
+
+비유: 100명이 한 줄로 서서 옆 사람에게 메시지를 전달하는데, 각 사람이 90%만 정확히 전달한다면 100번째 사람이 받는 메시지는 처음의 0.003%만 남는다. 결국 신호가 사라진다.
+
+### 시도: "활성화 함수와 정규화로 완화"
+
+<Term id="relu">ReLU</Term>(Rectified Linear Unit — 음수는 0, 양수는 그대로 통과시키는 활성화 함수)는 양수 영역에서 미분이 1이라 sigmoid의 0.25보다 훨씬 좋다. Batch Normalization은 각 층 출력의 분포를 안정화한다. 이 두 가지로 30층 정도까지는 어떻게든 학습된다.
+
+### 한계: "여전히 100층 넘으면 학습 안 됨"
+
+그래도 곱셈 chain은 본질적으로 위험하다. 어느 한 층에서라도 미분이 작아지면 그 영향이 모든 입력 쪽으로 전파된다.
+
+### 해결: "스킵 연결이 곱셈 chain을 우회한다"
+
+ResNet 블록의 출력을 다시 써보자.
+
+$$
+x_{l+1} = x_l + F(x_l, W_l)
+$$
+
+이를 반복 적용하면 $L$번째 층의 출력은:
+
+$$
+x_L = x_l + \sum_{i=l}^{L-1} F(x_i, W_i)
+$$
+
+$\sum$ (대문자 시그마)는 "모두 더하라"는 뜻이다. 깊이 $l$에서 깊이 $L$로 가는 동안의 신호가 **덧셈으로 분해**된다 — 곱셈이 아니다. 이제 역전파 기울기를 보자:
+
+$$
+\frac{\partial L}{\partial x_l} = \frac{\partial L}{\partial x_L} \cdot \left(1 + \frac{\partial}{\partial x_l} \sum_{i=l}^{L-1} F(x_i, W_i)\right)
+$$
+
+핵심은 괄호 안의 **"1 + ..."** 부분이다. 곱셈 chain이 0이 되더라도 "1"은 살아남는다. 즉, **출력 쪽의 기울기 $\partial L / \partial x_L$이 입력 쪽으로 직접 전달되는 통로**가 항상 존재한다.
+
+직관적 비유: 산 정상에서 마을로 내려가는 길이 두 갈래라고 하자. 하나는 구불구불한 산길(합성곱 경로 $F$), 다른 하나는 직통 케이블카(skip connection). 산길이 막혀도(기울기 소실) 케이블카는 작동하므로 정보가 전달된다. 그래서 "산길 + 1(케이블카)"의 형태에서 1이 살아 있어, 신호가 절대 사라지지 않는다.
+
+![기울기 흐름 비교. (좌) Plain net — 입력 쪽 기울기가 곱셈 chain을 거치며 점점 흐려져 마지막엔 거의 0이 됨을 빛 강도로 표현. (우) ResNet — skip connection으로 기울기가 곧바로 입력 쪽까지 전달되는 모습을 화살표로 강조](/diagrams/week-4/resnet-4.png)
+
+이 분석은 He 팀의 후속 논문 ["Identity Mappings in Deep Residual Networks"](https://arxiv.org/abs/1603.05027) (ECCV 2016)에서 정식으로 증명되었다. 이 논문은 또한 **pre-activation**(사전 활성화 — BN과 ReLU를 합성곱 전에 두는 변형)이라는 변형을 제안하여 **1001층 ResNet**을 CIFAR-10에서 학습 성공시켰다(에러 4.62%). 이로써 "층 수가 본질적 한계가 아님"이 증명되었다.
+
+<Cite id="he2016identity" />
+
+### 현재 트렌드
+
+기울기가 잘 흐르는 구조는 vision뿐 아니라 모든 깊은 모델의 표준이 되었다. 특히 [6주차에서 다룰](/week/6/ffn-residual) Transformer는 매 sub-layer(부분 층)마다 residual을 사용한다.
+
+---
+
+## ResNet 가족과 변형
+
+### 문제: "더 효율적이고 더 강력한 변형이 가능할까?"
+
+ResNet이 등장한 후, 같은 핵심 아이디어를 발전시킨 변형들이 쏟아졌다.
+
+### 시도 1: Wide ResNet — "깊이 대신 폭"
+
+Zagoruyko와 Komodakis (2016)는 깊이 대신 **폭(width = 채널 수)**을 늘리는 방향을 시도했다. 16층 × 8배 폭의 Wide ResNet이 1000층 ResNet과 비슷한 성능을 더 빠른 학습 시간으로 달성했다.
+
+핵심 메시지: 깊이만 무작정 늘리는 것이 항상 최선은 아니다. 깊이와 폭 사이에 균형이 있다.
+
+<Cite id="zagoruyko2016wide" />
+
+### 시도 2: <Term id="resnext">ResNeXt</Term> — "Cardinality라는 새로운 차원"
+
+Xie 등 (CVPR 2017)은 Bottleneck Block을 **여러 병렬 path(여러 갈래 길)**로 분할하는 ResNeXt를 제안했다. 한 블록 안에서 32개의 병렬 변환을 동시에 수행하고 그 결과를 더한다. 이 병렬 path 수를 **cardinality**(카디널리티 — 집합의 크기, 여기서는 병렬 path의 개수)라고 부른다.
+
+ResNeXt-50 (32×4d) 표기의 의미: cardinality가 32(병렬 path 32개), 각 path의 bottleneck 너비가 4채널. 같은 계산량(연산 횟수)에서 ResNet-50보다 정확도가 더 높다.
+
+핵심 메시지: 깊이(depth), 폭(width)에 더해 **cardinality가 세 번째 디자인 축**으로 자리잡았다.
+
+비유하자면, 한 사람이 어려운 문제를 100시간 동안 푸는 것(깊이), 한 명을 100명으로 늘리는 것(폭)에 더해, 32명이 같은 문제를 다른 각도로 풀고 답을 모으는 것(cardinality)이 효과적이라는 발견이다.
+
+<Cite id="xie2017resnext" />
+
+### 시도 3: 다른 분야로의 확산
+
+residual의 아이디어는 vision을 떠나 다른 영역으로 빠르게 퍼졌다.
+
+- **<Term id="transformer">Transformer</Term>** ([Vaswani et al. 2017](/week/6/transformer)): 매 sub-layer를 $\text{LayerNorm}(x + \text{Sublayer}(x))$ 형태로 감쌌다. 이는 ResNet 블록과 정확히 같은 구조다.
+- **U-Net** (의료 영상 세그멘테이션 — 이미지를 픽셀 단위로 영역별 분류하는 작업), **DenseNet** (모든 층이 모든 이전 층과 연결): skip connection의 변형들.
+- **Stable Diffusion U-Net** (2022 — 글로 그림을 만드는 AI에서 핵심으로 쓰이는 신경망 구조): residual block이 noise(잡음) 예측 네트워크의 기본 부품.
+
+### 한계: "무한정 깊이가 답은 아니다"
+
+1001층까지는 학습 가능하지만, 실무에서는 ResNet-50 ~ ResNet-152가 표준이다. 그 이상은 정확도 향상이 미미하고 추론(학습된 모델을 실제로 사용하여 예측하는 단계) 속도가 느려진다. 진짜 한계는 깊이가 아니라 **데이터량과 학습 효율**로 옮겨갔다.
+
+### 해결: <Term id="convnext">ConvNeXt</Term> — "ResNet을 다시 modernize"
+
+Liu 등 (CVPR 2022)은 흥미로운 실험을 했다. ResNet-50을 baseline(기준 모델)으로 시작해서, Vision Transformer(이미지에 Transformer를 적용한 모델)의 트레이닝 레시피와 디자인 선택을 하나씩 적용해 보았다:
+
+1. **매크로 디자인**: 전체 구조의 단계별 비율을 ViT처럼 변경
+2. **ResNeXt-style** depthwise separable convolution(채널별로 따로 합성곱을 한 뒤 1×1로 섞는 효율적 합성곱 방식)
+3. **Inverted bottleneck**(역병목 — 일반 bottleneck과 반대로 가운데를 더 넓게 만드는 구조, MobileNet에서 영감)
+4. **큰 커널** ($7 \times 7$ depthwise conv — 한 번에 더 넓은 영역을 본다)
+5. **마이크로 디자인**: GELU(ReLU의 부드러운 친척 같은 활성화 함수), LayerNorm(층별 정규화 — 데이터 묶음 단위가 아니라 한 층 단위로 정규화), 활성화·정규화 횟수 줄이기
+
+이렇게 modernize한 ConvNeXt는 ImageNet에서 top-1 정확도(가장 가능성 높다고 꼽은 1개 후보가 정답일 확률) **87.8%**를 달성하여 같은 시기의 Swin Transformer를 능가했다. **순수 CNN도 ViT 시대에 경쟁력 있음**을 보인 사건이었다.
+
+핵심 시사점: ResNet의 잔차 구조는 시대를 초월한 핵심이고, 그 위에 어떤 디자인 디테일을 얹느냐가 시대마다 진화한다.
+
+<Cite id="liu2022convnext" />
+
+### 현재 트렌드
+
+2024-2026 현재, vision 분야는 ViT, ConvNeXt, hybrid 모델이 공존한다. 그러나 어떤 모델을 택하든 그 안에는 거의 항상 residual connection이 들어 있다. ResNet은 단순한 한 모델이 아니라 **"깊은 네트워크를 학습 가능하게 만드는 표준 부품"**으로 자리잡았다.
+
+---
+
+## Residual Connection의 보편화
+
+### 문제: "skip connection이 vision 외 다른 도메인에도 도움될까?"
+
+ResNet 발표 후 가장 먼저 떠오른 질문이었다. RNN(순환 신경망 — 순서가 있는 데이터를 처리하는 신경망), NLP(자연어 처리), 음성, 강화학습 등 다른 분야에서도 깊은 네트워크의 학습 어려움은 마찬가지였기 때문이다.
+
+### 시도: Transformer의 residual
+
+[Vaswani et al. (2017)](/week/6/transformer)의 Transformer는 RNN을 완전히 대체하면서 등장했지만, 그 안의 디자인은 ResNet에서 직접 차용했다. Transformer 블록의 각 sub-layer는 다음과 같이 정의된다:
+
+$$
+\text{output} = \text{LayerNorm}(x + \text{Sublayer}(x))
+$$
+
+여기서 Sublayer는 self-attention(문장 안 단어들의 관계를 한꺼번에 보는 메커니즘) 또는 FFN(Feed-Forward Network — 각 위치에 독립적으로 적용되는 작은 신경망)이다. **$x + \text{Sublayer}(x)$ 부분이 ResNet의 $x + F(x)$와 정확히 동일하다.** Transformer가 RNN의 자리를 가져갈 수 있었던 데는 이 residual의 기여가 컸다.
+
+<Cite id="attention2017" />
+
+### 한계: "Post-Norm vs Pre-Norm 논쟁"
+
+Vaswani의 원본은 LayerNorm을 residual 덧셈 **이후**에 두는 "Post-Norm"이었다. 그런데 깊이가 늘어날수록 학습이 불안정해지는 문제가 발견되었다. He 2016의 pre-activation 분석과 같은 이야기다.
+
+### 해결: Pre-Norm과 DeepNet
+
+해결책 1: **Pre-Norm** — LayerNorm을 residual 안쪽에 둠. $x + \text{Sublayer}(\text{LayerNorm}(x))$. 현재 거의 모든 LLM(Large Language Model — GPT, LLaMA 등 거대 언어 모델)이 사용.
+
+해결책 2: **DeepNet** (Wang et al. 2022) — residual에 특정 가중치를 곱하여 학습을 안정화. 이로써 1000층 Transformer 학습에 성공. 200층 32억 파라미터 모델이 48층 120억 파라미터 모델을 번역 품질 점수(BLEU — 기계번역의 품질을 0~100으로 측정하는 지표) 5점 차이로 능가.
+
+이 둘 모두 ResNet의 정신("residual을 더 안전하게 흐르게 만들자")의 직계 후손이다.
+
+### 현재 트렌드
+
+2024-2026 현재, residual connection은 다음 모든 곳에 들어 있다:
+
+| 분야 | 모델 | residual 위치 |
+|------|------|--------------|
+| LLM (거대 언어 모델) | GPT-4, LLaMA, Claude | Transformer block |
+| 이미지 생성 | Stable Diffusion | U-Net의 ResBlock |
+| 영상 인식 | SAM(Segment Anything Model), DINO | Vision backbone |
+| 단백질 구조 | AlphaFold | Evoformer의 residual |
+| 음성 | Whisper(OpenAI 음성 인식 모델) | Encoder/Decoder |
+
+skip connection은 이제 "특정 모델의 트릭"이 아니라 **"깊은 네트워크의 보편 문법"**이다. 어떤 거대 AI 모델을 들여다봐도 그 안에 $x + F(x)$ 형태의 화살표가 빠지지 않는다.
+
+![residual의 보편화. 한 화면에 여러 아키텍처(ResNet, Transformer, U-Net, Stable Diffusion)의 블록 다이어그램이 나란히 있고, 모든 블록에 같은 색의 'skip' 화살표가 그려져 있어 공통점을 강조](/diagrams/week-4/resnet-5.png)
+
+---
+
+## 정리: 다음 단계로
+
+이 토픽에서 배운 핵심:
+
+1. **성능 저하 문제(degradation)** — 단순히 층을 더 쌓으면 학습 에러가 오히려 증가하는 현상. 과적합과는 다른, 최적화 자체의 어려움이다. 56층 plain net이 20층보다 학습 에러가 높다는 발견에서 출발.
+2. **Residual Block** — $H(x) = F(x) + x$. 잔차만 학습하게 만들어 항등 함수를 자명한 해로 바꾼다. $F(x) = 0$만 되면 $x$가 그대로 나간다.
+3. **기울기 흐름** — skip connection의 "+1" 항이 곱셈 chain을 우회하는 직통 경로를 만들어 깊은 네트워크의 학습을 가능하게 한다.
+4. **ResNet 가족** — Basic Block(ResNet-18/34)과 Bottleneck Block(ResNet-50/101/152). ImageNet top-5 에러 3.57%로 사람(5.1%)을 처음 추월.
+5. **변형들** — Wide ResNet(폭 키우기), ResNeXt(cardinality), ConvNeXt(2022 modernization).
+6. **보편화** — Transformer, U-Net, Stable Diffusion, LLM 모두 residual을 사용. 깊은 네트워크의 표준 부품.
+
+ResNet의 진짜 기여는 "더 깊은 CNN"이 아니라 **"깊이 자체를 학습 가능한 자원으로 만든 것"**이다. 이 한 줄의 수식 $H(x) = F(x) + x$가 vision뿐 아니라 NLP, 생성 모델, 과학 AI까지 모든 현대 딥러닝의 기반이 되었다.
+
+다음 단계:
+
+- **[Transfer Learning](/week/4/transfer-learning)** — ImageNet으로 사전 학습된 ResNet의 가중치를 가져와 새로운 작업에 재활용. 실무에서 가장 많이 쓰이는 backbone(특징을 뽑아주는 기본 모델)이 ResNet인 이유다.
+- **[Object Detection](/week/4/object-detection)**, **[Segmentation](/week/4/segmentation)** — 분류를 넘어 "어디에 무엇이 있는가"를 푸는 작업들. 그 backbone도 대부분 ResNet 또는 그 변형이다.
+- **[FFN · Residual · LayerNorm](/week/6/ffn-residual)** — Transformer 블록의 residual 부분. ResNet의 직계 후손이며, 같은 수식이 6주차에서 다시 등장한다.
+
+skip connection을 처음 본 곳은 ResNet이지만, 마지막 보는 곳이 아니다. 앞으로 만나는 거의 모든 모델 안에 이 화살표가 그려져 있을 것이다.
+
+<Cite id="goodfellow2016" />
+<Cite id="cs231n" />

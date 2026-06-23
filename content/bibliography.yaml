@@ -357,3 +357,443 @@
   year: 2020
   url: "https://arxiv.org/abs/2010.11929"
   accessed: "2026-04-16"
+
+- id: devries2017
+  type: paper
+  title: "Improved Regularization of Convolutional Neural Networks with Cutout"
+  authors: ["DeVries, T.", "Taylor, G.W."]
+  year: 2017
+  url: "https://arxiv.org/abs/1708.04552"
+  accessed: "2026-04-23"
+
+- id: zhang2018mixup
+  type: paper
+  title: "mixup: Beyond Empirical Risk Minimization"
+  authors: ["Zhang, H.", "Cisse, M.", "Dauphin, Y.N.", "Lopez-Paz, D."]
+  year: 2018
+  url: "https://arxiv.org/abs/1710.09412"
+  accessed: "2026-04-23"
+
+- id: yun2019cutmix
+  type: paper
+  title: "CutMix: Regularization Strategy to Train Strong Classifiers with Localizable Features"
+  authors: ["Yun, S.", "Han, D.", "Oh, S.J.", "Chun, S.", "Choe, J.", "Yoo, Y."]
+  year: 2019
+  url: "https://arxiv.org/abs/1905.04899"
+  accessed: "2026-04-23"
+
+- id: cubuk2019autoaugment
+  type: paper
+  title: "AutoAugment: Learning Augmentation Policies from Data"
+  authors: ["Cubuk, E.D.", "Zoph, B.", "Mane, D.", "Vasudevan, V.", "Le, Q.V."]
+  year: 2019
+  url: "https://arxiv.org/abs/1805.09501"
+  accessed: "2026-04-23"
+
+- id: cubuk2020randaugment
+  type: paper
+  title: "RandAugment: Practical Automated Data Augmentation with a Reduced Search Space"
+  authors: ["Cubuk, E.D.", "Zoph, B.", "Shlens, J.", "Le, Q.V."]
+  year: 2020
+  url: "https://arxiv.org/abs/1909.13719"
+  accessed: "2026-04-23"
+
+- id: he2016identity
+  type: paper
+  title: "Identity Mappings in Deep Residual Networks"
+  authors: ["He, K.", "Zhang, X.", "Ren, S.", "Sun, J."]
+  year: 2016
+  url: "https://arxiv.org/abs/1603.05027"
+  accessed: "2026-04-23"
+
+- id: xie2017resnext
+  type: paper
+  title: "Aggregated Residual Transformations for Deep Neural Networks"
+  authors: ["Xie, S.", "Girshick, R.", "Dollár, P.", "Tu, Z.", "He, K."]
+  year: 2017
+  url: "https://arxiv.org/abs/1611.05431"
+  accessed: "2026-04-23"
+
+- id: zagoruyko2016wide
+  type: paper
+  title: "Wide Residual Networks"
+  authors: ["Zagoruyko, S.", "Komodakis, N."]
+  year: 2016
+  url: "https://arxiv.org/abs/1605.07146"
+  accessed: "2026-04-23"
+
+- id: liu2022convnext
+  type: paper
+  title: "A ConvNet for the 2020s"
+  authors: ["Liu, Z.", "Mao, H.", "Wu, C.-Y.", "Feichtenhofer, C.", "Darrell, T.", "Xie, S."]
+  year: 2022
+  url: "https://arxiv.org/abs/2201.03545"
+  accessed: "2026-04-23"
+
+- id: yosinski2014
+  type: paper
+  title: "How transferable are features in deep neural networks?"
+  authors: ["Yosinski, J.", "Clune, J.", "Bengio, Y.", "Lipson, H."]
+  year: 2014
+  url: "https://arxiv.org/abs/1411.1792"
+  accessed: "2026-04-23"
+
+- id: donahue2014
+  type: paper
+  title: "DeCAF: A Deep Convolutional Activation Feature for Generic Visual Recognition"
+  authors: ["Donahue, J.", "Jia, Y.", "Vinyals, O.", "Hoffman, J.", "Zhang, N.", "Tzeng, E.", "Darrell, T."]
+  year: 2014
+  url: "https://arxiv.org/abs/1310.1531"
+  accessed: "2026-04-23"
+
+- id: radford2021
+  type: paper
+  title: "Learning Transferable Visual Models From Natural Language Supervision"
+  authors: ["Radford, A.", "Kim, J.W.", "Hallacy, C.", "et al."]
+  year: 2021
+  url: "https://arxiv.org/abs/2103.00020"
+  accessed: "2026-04-23"
+
+- id: hu2021
+  type: paper
+  title: "LoRA: Low-Rank Adaptation of Large Language Models"
+  authors: ["Hu, E.", "Shen, Y.", "Wallis, P.", "et al."]
+  year: 2021
+  url: "https://arxiv.org/abs/2106.09685"
+  accessed: "2026-04-23"
+
+- id: girshick2014rcnn
+  type: paper
+  title: "Rich feature hierarchies for accurate object detection and semantic segmentation"
+  authors: ["Girshick, R.", "Donahue, J.", "Darrell, T.", "Malik, J."]
+  year: 2014
+  url: "https://arxiv.org/abs/1311.2524"
+  accessed: "2026-04-30"
+
+- id: girshick2015fastrcnn
+  type: paper
+  title: "Fast R-CNN"
+  authors: ["Girshick, R."]
+  year: 2015
+  url: "https://arxiv.org/abs/1504.08083"
+  accessed: "2026-04-30"
+
+- id: ren2015fasterrcnn
+  type: paper
+  title: "Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks"
+  authors: ["Ren, S.", "He, K.", "Girshick, R.", "Sun, J."]
+  year: 2015
+  url: "https://arxiv.org/abs/1506.01497"
+  accessed: "2026-04-30"
+
+- id: redmon2016yolo
+  type: paper
+  title: "You Only Look Once: Unified, Real-Time Object Detection"
+  authors: ["Redmon, J.", "Divvala, S.", "Girshick, R.", "Farhadi, A."]
+  year: 2016
+  url: "https://arxiv.org/abs/1506.02640"
+  accessed: "2026-04-30"
+
+- id: liu2016ssd
+  type: paper
+  title: "SSD: Single Shot MultiBox Detector"
+  authors: ["Liu, W.", "Anguelov, D.", "Erhan, D.", "Szegedy, C.", "Reed, S.", "Fu, C.-Y.", "Berg, A.C."]
+  year: 2016
+  url: "https://arxiv.org/abs/1512.02325"
+  accessed: "2026-04-30"
+
+- id: carion2020detr
+  type: paper
+  title: "End-to-End Object Detection with Transformers"
+  authors: ["Carion, N.", "Massa, F.", "Synnaeve, G.", "Usunier, N.", "Kirillov, A.", "Zagoruyko, S."]
+  year: 2020
+  url: "https://arxiv.org/abs/2005.12872"
+  accessed: "2026-04-30"
+
+- id: long2015fcn
+  type: paper
+  title: "Fully Convolutional Networks for Semantic Segmentation"
+  authors: ["Long, J.", "Shelhamer, E.", "Darrell, T."]
+  year: 2015
+  url: "https://arxiv.org/abs/1411.4038"
+  accessed: "2026-04-30"
+
+- id: ronneberger2015unet
+  type: paper
+  title: "U-Net: Convolutional Networks for Biomedical Image Segmentation"
+  authors: ["Ronneberger, O.", "Fischer, P.", "Brox, T."]
+  year: 2015
+  url: "https://arxiv.org/abs/1505.04597"
+  accessed: "2026-04-30"
+
+- id: he2017maskrcnn
+  type: paper
+  title: "Mask R-CNN"
+  authors: ["He, K.", "Gkioxari, G.", "Dollár, P.", "Girshick, R."]
+  year: 2017
+  url: "https://arxiv.org/abs/1703.06870"
+  accessed: "2026-04-30"
+
+- id: chen2017deeplab
+  type: paper
+  title: "Rethinking Atrous Convolution for Semantic Image Segmentation"
+  authors: ["Chen, L.-C.", "Papandreou, G.", "Schroff, F.", "Adam, H."]
+  year: 2017
+  url: "https://arxiv.org/abs/1706.05587"
+  accessed: "2026-04-30"
+
+- id: kirillov2023sam
+  type: paper
+  title: "Segment Anything"
+  authors: ["Kirillov, A.", "Mintun, E.", "Ravi, N.", "et al."]
+  year: 2023
+  url: "https://arxiv.org/abs/2304.02643"
+  accessed: "2026-04-30"
+
+- id: cheng2022mask2former
+  type: paper
+  title: "Masked-attention Mask Transformer for Universal Image Segmentation"
+  authors: ["Cheng, B.", "Misra, I.", "Schwing, A.G.", "Kirillov, A.", "Girdhar, R."]
+  year: 2022
+  url: "https://arxiv.org/abs/2112.01527"
+  accessed: "2026-04-30"
+
+- id: mikolov2013word2vec
+  type: paper
+  title: "Efficient Estimation of Word Representations in Vector Space"
+  authors: ["Mikolov, T.", "Chen, K.", "Corrado, G.", "Dean, J."]
+  year: 2013
+  url: "https://arxiv.org/abs/1301.3781"
+  accessed: "2026-05-06"
+
+- id: mikolov2013distributed
+  type: paper
+  title: "Distributed Representations of Words and Phrases and their Compositionality"
+  authors: ["Mikolov, T.", "Sutskever, I.", "Chen, K.", "Corrado, G.", "Dean, J."]
+  year: 2013
+  url: "https://arxiv.org/abs/1310.4546"
+  accessed: "2026-05-06"
+
+- id: pennington2014glove
+  type: paper
+  title: "GloVe: Global Vectors for Word Representation"
+  authors: ["Pennington, J.", "Socher, R.", "Manning, C.D."]
+  year: 2014
+  url: "https://nlp.stanford.edu/pubs/glove.pdf"
+  accessed: "2026-05-06"
+
+- id: harris1954distributional
+  type: paper
+  title: "Distributional Structure"
+  authors: ["Harris, Z.S."]
+  year: 1954
+  url: "https://www.tandfonline.com/doi/abs/10.1080/00437956.1954.11659520"
+  accessed: "2026-05-06"
+
+- id: bojanowski2017fasttext
+  type: paper
+  title: "Enriching Word Vectors with Subword Information"
+  authors: ["Bojanowski, P.", "Grave, E.", "Joulin, A.", "Mikolov, T."]
+  year: 2017
+  url: "https://arxiv.org/abs/1607.04606"
+  accessed: "2026-05-06"
+
+- id: reimers2019sbert
+  type: paper
+  title: "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks"
+  authors: ["Reimers, N.", "Gurevych, I."]
+  year: 2019
+  url: "https://arxiv.org/abs/1908.10084"
+  accessed: "2026-05-06"
+
+- id: bengio1994
+  type: paper
+  title: "Learning Long-Term Dependencies with Gradient Descent is Difficult"
+  authors: ["Bengio, Y.", "Simard, P.", "Frasconi, P."]
+  year: 1994
+  url: "https://ieeexplore.ieee.org/document/279181/"
+  accessed: "2026-05-06"
+
+- id: pascanu2013
+  type: paper
+  title: "On the difficulty of training Recurrent Neural Networks"
+  authors: ["Pascanu, R.", "Mikolov, T.", "Bengio, Y."]
+  year: 2013
+  url: "https://arxiv.org/abs/1211.5063"
+  accessed: "2026-05-06"
+
+- id: cho2014gru
+  type: paper
+  title: "Learning Phrase Representations using RNN Encoder-Decoder for Statistical Machine Translation"
+  authors: ["Cho, K.", "van Merriënboer, B.", "Gulcehre, C.", "Bahdanau, D.", "Bougares, F.", "Schwenk, H.", "Bengio, Y."]
+  year: 2014
+  url: "https://arxiv.org/abs/1406.1078"
+  accessed: "2026-05-06"
+
+- id: gu2023mamba
+  type: paper
+  title: "Mamba: Linear-Time Sequence Modeling with Selective State Spaces"
+  authors: ["Gu, A.", "Dao, T."]
+  year: 2023
+  url: "https://arxiv.org/abs/2312.00752"
+  accessed: "2026-05-06"
+
+- id: olah2015lstm
+  type: web
+  title: "Understanding LSTM Networks"
+  authors: ["Olah, C."]
+  year: 2015
+  url: "https://colah.github.io/posts/2015-08-Understanding-LSTMs/"
+  accessed: "2026-05-06"
+
+- id: sutskever2014seq2seq
+  type: paper
+  title: "Sequence to Sequence Learning with Neural Networks"
+  authors: ["Sutskever, I.", "Vinyals, O.", "Le, Q.V."]
+  year: 2014
+  url: "https://arxiv.org/abs/1409.3215"
+  accessed: "2026-05-06"
+
+- id: bahdanau2015attention
+  type: paper
+  title: "Neural Machine Translation by Jointly Learning to Align and Translate"
+  authors: ["Bahdanau, D.", "Cho, K.", "Bengio, Y."]
+  year: 2015
+  url: "https://arxiv.org/abs/1409.0473"
+  accessed: "2026-05-06"
+
+- id: luong2015attention
+  type: paper
+  title: "Effective Approaches to Attention-based Neural Machine Translation"
+  authors: ["Luong, M.-T.", "Pham, H.", "Manning, C.D."]
+  year: 2015
+  url: "https://arxiv.org/abs/1508.04025"
+  accessed: "2026-05-06"
+
+- id: dao2022flashattention
+  type: paper
+  title: "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness"
+  authors: ["Dao, T.", "Fu, D.", "Ermon, S.", "Rudra, A.", "Ré, C."]
+  year: 2022
+  url: "https://arxiv.org/abs/2205.14135"
+  accessed: "2026-05-06"
+
+- id: levy2014word2vec-mf
+  type: paper
+  title: "Neural Word Embedding as Implicit Matrix Factorization"
+  authors: ["Levy, O.", "Goldberg, Y."]
+  year: 2014
+  url: "https://papers.nips.cc/paper/5477-neural-word-embedding-as-implicit-matrix-factorization"
+  accessed: "2026-05-06"
+
+- id: ba2016layernorm
+  type: paper
+  title: "Layer Normalization"
+  authors: ["Ba, J. L.", "Kiros, J. R.", "Hinton, G. E."]
+  year: 2016
+  url: "https://arxiv.org/abs/1607.06450"
+  accessed: "2026-05-07"
+
+- id: xiong2020preln
+  type: paper
+  title: "On Layer Normalization in the Transformer Architecture"
+  authors: ["Xiong, R.", "Yang, Y.", "He, D.", "et al."]
+  year: 2020
+  url: "https://arxiv.org/abs/2002.04745"
+  accessed: "2026-05-07"
+
+- id: zhang2019rmsnorm
+  type: paper
+  title: "Root Mean Square Layer Normalization"
+  authors: ["Zhang, B.", "Sennrich, R."]
+  year: 2019
+  url: "https://arxiv.org/abs/1910.07467"
+  accessed: "2026-05-07"
+
+- id: shazeer2020glu
+  type: paper
+  title: "GLU Variants Improve Transformer"
+  authors: ["Shazeer, N."]
+  year: 2020
+  url: "https://arxiv.org/abs/2002.05202"
+  accessed: "2026-05-07"
+
+- id: geva2021kvmem
+  type: paper
+  title: "Transformer Feed-Forward Layers Are Key-Value Memories"
+  authors: ["Geva, M.", "Schuster, R.", "Berant, J.", "Levy, O."]
+  year: 2021
+  url: "https://arxiv.org/abs/2012.14913"
+  accessed: "2026-05-07"
+
+- id: peters2018elmo
+  type: paper
+  title: "Deep contextualized word representations"
+  authors: ["Peters, M. E.", "Neumann, M.", "Iyyer, M.", "Gardner, M.", "Clark, C.", "Lee, K.", "Zettlemoyer, L."]
+  year: 2018
+  url: "https://arxiv.org/abs/1802.05365"
+  accessed: "2026-05-07"
+
+- id: howard2018ulmfit
+  type: paper
+  title: "Universal Language Model Fine-tuning for Text Classification"
+  authors: ["Howard, J.", "Ruder, S."]
+  year: 2018
+  url: "https://arxiv.org/abs/1801.06146"
+  accessed: "2026-05-07"
+
+- id: radford2018gpt
+  type: paper
+  title: "Improving Language Understanding by Generative Pre-Training"
+  authors: ["Radford, A.", "Narasimhan, K.", "Salimans, T.", "Sutskever, I."]
+  year: 2018
+  url: "https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf"
+  accessed: "2026-05-07"
+
+- id: brown2020gpt3
+  type: paper
+  title: "Language Models are Few-Shot Learners"
+  authors: ["Brown, T. B.", "Mann, B.", "Ryder, N.", "et al."]
+  year: 2020
+  url: "https://arxiv.org/abs/2005.14165"
+  accessed: "2026-05-07"
+
+- id: liu2019roberta
+  type: paper
+  title: "RoBERTa: A Robustly Optimized BERT Pretraining Approach"
+  authors: ["Liu, Y.", "Ott, M.", "Goyal, N.", "Du, J.", "Joshi, M.", "Chen, D.", "Levy, O.", "Lewis, M.", "Zettlemoyer, L.", "Stoyanov, V."]
+  year: 2019
+  url: "https://arxiv.org/abs/1907.11692"
+  accessed: "2026-05-07"
+
+- id: raffel2020t5
+  type: paper
+  title: "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer"
+  authors: ["Raffel, C.", "Shazeer, N.", "Roberts, A.", "Lee, K.", "Narang, S.", "Matena, M.", "Zhou, Y.", "Li, W.", "Liu, P. J."]
+  year: 2020
+  url: "https://arxiv.org/abs/1910.10683"
+  accessed: "2026-05-07"
+
+- id: ouyang2022instructgpt
+  type: paper
+  title: "Training language models to follow instructions with human feedback"
+  authors: ["Ouyang, L.", "Wu, J.", "Jiang, X.", "et al."]
+  year: 2022
+  url: "https://arxiv.org/abs/2203.02155"
+  accessed: "2026-05-07"
+
+- id: rafailov2023dpo
+  type: paper
+  title: "Direct Preference Optimization: Your Language Model is Secretly a Reward Model"
+  authors: ["Rafailov, R.", "Sharma, A.", "Mitchell, E.", "Ermon, S.", "Manning, C. D.", "Finn, C."]
+  year: 2023
+  url: "https://arxiv.org/abs/2305.18290"
+  accessed: "2026-05-07"
+
+- id: warner2024modernbert
+  type: paper
+  title: "Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder for Fast, Memory Efficient, and Long Context Finetuning and Inference"
+  authors: ["Warner, B.", "Chaffin, A.", "Clavié, B.", "et al."]
+  year: 2024
+  url: "https://arxiv.org/abs/2412.13663"
+  accessed: "2026-05-07"

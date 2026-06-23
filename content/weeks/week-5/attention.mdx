@@ -1,0 +1,393 @@
+
+## 이 토픽을 공부하는 이유
+
+[5주차의 RNN과 LSTM](/week/5/rnn-lstm)에서 우리는 시퀀스를 처리하는 첫 번째 방법을 배웠다. 이전 단어의 기억을 다음 단어에 전달하는 <Term id="rnn">RNN</Term>, 그리고 게이트 구조로 장기 기억을 유지하는 <Term id="lstm">LSTM</Term>. 이 토픽은 그 위에 한 가지 질문을 더 던진다 — **"한국어 문장을 영어로 번역하려면 LSTM 하나로 충분한가?"**
+
+답은 부분적으로만 "예"이다. 2014년 Sutskever 팀의 <Term id="seq2seq">Seq2Seq</Term>는 LSTM 두 개(인코더 + 디코더)로 기계번역 자체를 신경망 안으로 끌어들이는 데 성공했다. 그러나 곧 한계가 발견되었다 — 인코더가 입력 문장 전체를 단 하나의 고정 차원 벡터로 압축해야 했기 때문이다. 50단어 문장과 5단어 문장이 같은 1000차원 벡터에 들어가야 한다. 정보가 흘러넘친다.
+
+이 한계를 푼 것이 **Attention**이다. Bahdanau가 2015년에 제안한 attention은 단순히 번역 점수를 올린 정도가 아니라, **"입력의 어느 부분을 볼지를 학습으로 결정한다"**는 발상의 전환을 가져왔다. 그 직후 Luong이 단순화하고, 2017년 Vaswani 팀이 attention만 남기고 RNN을 통째로 빼버린 [Transformer](/week/6/transformer)를 발표하면서 — 우리가 지금 쓰는 ChatGPT와 Claude의 직계 조상이 등장한다.
+
+이 토픽에서 우리는 그 5년의 흐름을 따라간다. SMT가 왜 Seq2Seq에 자리를 내줬는지, Seq2Seq의 bottleneck이 어떻게 attention의 발명을 강제했는지, Bahdanau에서 Luong을 거쳐 Vaswani의 scaled dot-product에 이르는 일반화의 길, 그리고 2024년 현재 attention의 진짜 병목이 어디로 옮겨갔는지(Flash Attention, MQA/GQA)까지.
+
+<Cite id="bahdanau2015attention" />
+<Cite id="attention2017" />
+
+---
+
+## 기계번역의 진화 — SMT에서 Seq2Seq까지
+
+### 문제: "기계가 어떻게 한 언어를 다른 언어로 옮길 수 있을까?"
+
+2010년대 초반까지 구글 번역은 <Term id="smt">통계 기반 기계번역(Statistical Machine Translation, SMT)</Term>(언어 쌍 데이터에서 단어와 구의 번역 확률을 통계적으로 학습한 시스템)에 의존했다. SMT의 핵심 아이디어는 거대한 **phrase table**(예: "good morning" → "안녕하세요" 같은 구 단위 번역 사전)을 데이터에서 학습한 뒤, 디코더가 phrase를 조합하여 번역문을 생성하는 것이다. 여기에 별도의 <Term id="language-model">언어 모델</Term>(language model — 어떤 문장이 자연스러운지 점수를 매기는 모델)이 결과를 reranking한다.
+
+이 접근법의 한계는 분명했다.
+
+| 문제 | 설명 |
+|------|------|
+| 긴 의존(long-range dependency) | "The cat ... is" — 주어와 동사가 멀어지면 일치(agreement)를 놓침 |
+| phrase 단위 분절 | 의미 단위가 phrase에 들어맞지 않으면 부자연스러움 |
+| 모듈 조합의 복잡함 | phrase table + 언어 모델 + 정렬 + reranking — 각각 따로 학습 |
+
+비유하자면, 영한사전과 한영사전, 문법책, 자연스러움 평가자를 따로 두고 각자 일하게 한 다음 마지막에 회의로 결정하는 시스템이다. 그럴듯하지만 회의에서 정보가 빠진다.
+
+### 시도: "신경망 하나로 끝까지 해보자"
+
+2013-2014년에 두 가지 큰 흐름이 합쳐진다 — **<Term id="word-embedding">단어 임베딩</Term>**(단어를 벡터로 표현하는 방법, [5주차 텍스트 임베딩](/week/5/text-embedding) 참조)이 단어 의미를 숫자로 옮길 수 있게 했고, [LSTM](/week/5/rnn-lstm)이 시퀀스를 안정적으로 처리할 수 있게 됐다. 이 둘을 결합하면 **"문장 → 벡터 → 문장"**이라는 신경망 하나짜리 번역기를 만들 수 있지 않을까?
+
+Sutskever, Vinyals, Le (Google, NeurIPS 2014)가 이 아이디어를 정공법으로 구현한 것이 **<Term id="seq2seq">Seq2Seq</Term>**(Sequence-to-Sequence — 시퀀스를 입력 받아 시퀀스를 출력하는 학습 프레임워크)이다.
+
+### 한계: "데이터도 모자라고 비교 대상도 없다"
+
+당시에는 신경망으로 번역 전체를 끝까지 학습한 전례가 거의 없었다. SMT가 십수 년 다듬은 phrase-based system이 강력한 baseline(기준선)이었다. 신경망이 이를 따라잡으려면 큰 모델, 큰 데이터, 그리고 안정적인 학습이 필요했다.
+
+### 해결: Sutskever 2014의 Encoder-Decoder
+
+Seq2Seq 구조는 다음과 같다.
+
+$$
+\underbrace{x_1, x_2, \ldots, x_T}_{\text{입력 문장}} \;\xrightarrow{\text{Encoder LSTM}}\; \underbrace{h_T}_{\text{컨텍스트 벡터}} \;\xrightarrow{\text{Decoder LSTM}}\; \underbrace{y_1, y_2, \ldots, y_{T'}}_{\text{출력 문장}}
+$$
+
+수식의 의미를 풀어보자. **인코더**는 입력 문장의 단어들을 차례로 LSTM에 넣어 마지막 hidden state $h_T$만 남긴다. 이 $h_T$를 <Term id="context-vector">컨텍스트 벡터(context vector)</Term>(입력 문장 전체의 의미를 담은 한 개의 벡터 — "문장의 요약본")라고 부른다. **디코더**는 이 컨텍스트 벡터로 자기 hidden state를 초기화한 뒤, `<BOS>`(begin-of-sentence, 문장 시작 신호) 토큰부터 시작해서 다음 토큰을 한 개씩 예측하는 자기회귀(auto-regressive — 자기가 직전에 만든 출력을 다시 입력으로 받는 방식) 생성을 수행한다.
+
+Sutskever 팀의 모델은 4층 LSTM, 1000차원 hidden state, 1억 6천만 파라미터를 사용했고, WMT'14 영-불 번역에서 **BLEU 34.8**(BLEU — Bilingual Evaluation Understudy, 기계번역 품질을 0~100으로 측정하는 표준 지표)을 기록했다. 추가로 SMT가 만든 1000-best 후보를 reranking하는 데 쓰면 **BLEU 36.5**까지 올라가 phrase-based SOTA(state-of-the-art, 당시 최고 기록)에 근접했다.
+
+흥미로운 트릭 하나: 입력 문장을 **거꾸로 뒤집어** 넣으면 BLEU가 크게 향상되었다. 그 이유는 — 정방향 입력 시 첫 입력 단어 $x_1$과 첫 출력 단어 $y_1$ 사이에는 $T$만큼 LSTM 단계가 끼어 있어서 학습 신호가 약해지는 반면, 입력을 뒤집으면 $x_T$가 $y_1$ 근처로 와 단기 의존(short-term dependency)이 만들어져 학습이 안정화된다.
+
+![Seq2Seq 인코더-디코더 구조도. 좌측 인코더 LSTM 4층이 입력 토큰 x1..xT를 차례로 처리하고 마지막 hidden state h_T를 빨간 박스로 강조하여 '컨텍스트 벡터'라 표시. 우측 디코더 LSTM이 h_T로 초기화되어 [BOS] 토큰부터 시작해 y1, y2, ... 를 하나씩 생성. 자기회귀 화살표(이전 출력이 다음 입력으로 들어가는 점선)를 강조](/diagrams/week-5/attention-1.png)
+
+<Cite id="sutskever2014seq2seq" />
+
+### 현재 트렌드
+
+Seq2Seq의 인코더-디코더 패턴은 번역을 넘어 모든 sequence task — 음성 인식(음성 → 텍스트), 요약(긴 문서 → 짧은 문서), 코드 생성(주석 → 코드), 이미지 캡셔닝(이미지 → 문장) — 의 표준 골격이 되었다. 2024-2026년 현재 우리가 쓰는 GPT, Claude, Gemini도 모두 "입력 → 표현 → 출력"의 Seq2Seq 후손이다.
+
+---
+
+## Seq2Seq의 한계 — Bottleneck 문제
+
+### 문제: "5단어 문장과 50단어 문장을 같은 차원에 담을 수 있는가?"
+
+Seq2Seq의 우아함 뒤에는 한 가지 위태로운 가정이 숨어 있다 — **인코더가 입력 문장의 모든 정보를 한 개의 고정 차원 벡터 $h_T$에 담을 수 있다는 가정.**
+
+5단어짜리 "I love you"와 50단어짜리 복문이 같은 1000차원 벡터에 들어가야 한다. 정보 이론(information theory — 정보를 비트 단위로 정량화하는 수학)의 관점에서 보면, 50단어 문장의 가능한 경우의 수가 5단어 문장보다 기하급수적으로 많은데 표현 공간은 똑같다. 비둘기집 원리(pigeonhole principle, n+1마리 비둘기를 n개 집에 넣으면 한 집에 둘 이상이 들어감)에 따라 정보 손실이 불가피하다.
+
+### 시도: "인코더를 더 깊고 크게 만들자"
+
+Sutskever 팀은 4층 LSTM을 썼다. 더 깊고 큰 LSTM은 더 많은 정보를 압축할 수 있을까? 어느 정도까지는 그렇다. 하지만 두 가지 추가 문제가 있다.
+
+1. **정보 압축의 한계**: 1000차원 벡터에 담을 수 있는 정보량은 차원 수 × log(precision) 비트로 상한이 있다.
+2. **<Term id="vanishing-gradient">기울기 소실</Term>**(역전파에서 기울기가 시간 축을 거슬러 올라갈수록 작아지는 현상): LSTM이 게이트로 완화하지만, 50 step을 거슬러 가는 기울기는 여전히 약하다.
+
+### 한계: "30단어를 넘으면 BLEU가 무너진다"
+
+Cho 팀(2014)과 Bahdanau 팀(2015)이 직접 측정한 결과는 명확했다.
+
+| 입력 길이 | 기본 Seq2Seq BLEU | 후속 모델(Attention 적용) |
+|----------|------------------|-------------------------|
+| ≤ 10 단어 | 좋음 | 비슷 |
+| 10~20 단어 | 양호 | 약간 우위 |
+| 20~30 단어 | 떨어지기 시작 | 안정 |
+| 30+ 단어 | **급락** | **유지** |
+
+비유: 통역사가 30초 분량의 발언을 한 번에 듣고 외워서 옮기는 상황을 생각해보라. 발언이 짧으면 가능하지만, 길어질수록 처음 부분이 흐릿해진다. 인코더의 마지막 hidden state $h_T$에 도달했을 때 첫 단어 $x_1$의 정보는 이미 50번의 LSTM step을 통과하며 흐려진다.
+
+![입력 길이에 따른 BLEU 점수 곡선. x축 입력 단어 수(10, 20, 30, 40, 50), y축 BLEU. 두 선: (1) 기본 Seq2Seq — 30 단어 부근부터 가파르게 하락, (2) Attention 적용 — 길이가 늘어도 평탄 유지. 30 단어 지점에 점선 수직선과 'bottleneck 한계' 라벨](/diagrams/week-5/attention-2.png)
+![Seq2Seq의 길이별 BLEU 하락](/diagrams/week-5/attention-2.png)
+
+### 해결의 실마리: "디코더가 인코더의 모든 시점을 보면 안 될까?"
+
+문제의 핵심은 인코더의 모든 정보를 마지막 hidden state $h_T$ 하나로 압축한다는 점이다. 그런데 인코더는 step별로 $h_1, h_2, \ldots, h_T$를 모두 가지고 있다. 디코더가 이 모든 hidden state를 직접 볼 수 있다면 — 그리고 매 출력 시점마다 어떤 hidden state를 얼마나 볼지를 학습으로 결정한다면 — bottleneck은 없어진다.
+
+이것이 Bahdanau attention의 출발점이다.
+
+### 현재 트렌드
+
+bottleneck 문제는 단지 번역의 문제가 아니라 모든 정보 압축 신경망의 일반적 문제로 인식되었다. 이후 등장한 모든 대규모 모델은 "정보를 단일 벡터에 압축하지 않고 여러 위치를 동시에 참조하는" attention 패턴을 기본으로 삼는다.
+
+<Cite id="bahdanau2015attention" />
+
+---
+
+## Bahdanau Attention — 동적 정렬의 탄생
+
+### 문제: "디코더는 매 출력 시점에 어디를 봐야 하는가?"
+
+영어 "I love you"를 한국어 "나는 너를 사랑한다"로 번역할 때를 생각해보자. 출력 첫 단어 "나는"은 입력 "I"에 의존하고, "너를"은 "you", "사랑한다"는 "love"에 의존한다. 출력의 각 시점이 입력의 어떤 부분에 **정렬(alignment)**되어 있는지가 자연스러운 번역의 핵심이다.
+
+출력의 각 시점이 입력의 어떤 부분에 연결되어 있는지 — 이런 대응 관계를 **정렬(alignment)**이라 부른다. 한영 번역에서 "I love you"의 "I"가 "나는"에, "you"가 "너를"에, "love"가 "사랑한다"에 매칭되는 식이다. SMT 시대에는 이 정렬을 명시적으로 학습하는 모델(IBM Models 1-5, HMM alignment 등)이 따로 있었다. Seq2Seq는 이를 통째로 버리고 hidden state $h_T$가 알아서 정렬을 처리하기를 기대했지만, 위에서 본 대로 그건 너무 큰 부탁이었다.
+
+### 시도: "정렬을 직접 학습 가능한 모듈로 만들자"
+
+Bahdanau, Cho, Bengio (ICLR 2015)의 발상은 정렬을 신경망의 일부로 끌어들이는 것이다.
+
+> 디코더가 시점 $i$에서 출력을 만들 때, 인코더의 모든 hidden state $h_1, h_2, \ldots, h_{T_x}$ 각각이 얼마나 중요한지를 점수로 계산한 뒤, 가중합을 컨텍스트 벡터로 사용하자.
+
+먼저, 인코더는 양방향 RNN(bidirectional RNN — 입력을 정방향과 역방향 두 번 읽어서 양쪽 문맥을 모두 담음)으로 구성한다. 각 위치 $j$의 hidden state $h_j$는 정방향과 역방향 hidden state를 이어붙인 것이다. 이렇게 하면 $h_j$는 위치 $j$ 주변의 양방향 문맥을 모두 담는다.
+
+### 한계: "정렬을 hard로 정하면 미분이 안 된다"
+
+가장 단순한 발상은 매 시점에 입력 위치 하나(예: $j^* = \arg\max_j$ score)를 골라 그 hidden state를 쓰는 것이다. 그러나 $\arg\max$는 미분 불가능 — 역전파로 학습이 안 된다.
+
+### 해결: Soft Alignment와 Additive Score
+
+Bahdanau의 우아한 해결: **softmax**(여러 점수를 0~1 사이의 확률로, 합이 1이 되도록 부드럽게 변환하는 함수 — "값들을 0~1 사이로, 합이 1이 되게 변환"이라고 외워두면 된다)를 써서 위치 하나를 고르는 대신 **모든 위치에 가중치를 분배**한다. 가중치 자체가 미분 가능하므로 역전파가 흐른다.
+
+수식으로 정리하면 — **(1) 점수 계산**:
+
+$$
+e_{ij} = v^T \tanh\!\left(W_1\, s_{i-1} + W_2\, h_j\right)
+$$
+
+여기서 $s_{i-1}$은 디코더의 이전 hidden state, $h_j$는 인코더의 $j$번째 hidden state이다. $W_1, W_2, v$는 학습되는 파라미터. **이를 풀면 — 디코더가 "지금 내 상태 $s_{i-1}$를 보면, 인코더의 $j$번째 위치는 얼마나 관련 있어?"라고 묻고, 작은 신경망(2층 MLP)이 점수 $e_{ij}$로 답하는 구조이다.** 이 형태를 **<Term id="attention-score">attention score</Term>**(어텐션 점수 — 디코더 상태와 각 인코더 상태의 관련성을 나타내는 숫자)라고 부르며, 두 벡터를 신경망으로 합쳐 점수를 내므로 **additive(Bahdanau-style) attention**이라 한다.
+
+**(2) 가중치 정규화** — softmax로 정렬 분포를 만든다:
+
+$$
+\alpha_{ij} = \frac{\exp(e_{ij})}{\sum_{k=1}^{T_x} \exp(e_{ik})}
+$$
+
+$\alpha_{ij}$는 시점 $i$에서 입력 위치 $j$에 얼마나 주목할지를 나타내는 확률(0~1, 모두 더하면 1). 이를 **<Term id="soft-alignment">soft alignment</Term>**(소프트 정렬 — 한 위치만 고르는 게 아니라 모든 위치에 분산된 가중치로 정렬을 표현하는 방식)라고 부른다.
+
+**(3) 컨텍스트 벡터** — 가중합으로 인코더 정보를 모은다:
+
+$$
+c_i = \sum_{j=1}^{T_x} \alpha_{ij}\, h_j
+$$
+
+매 시점 $i$마다 새로운 $c_i$(컨텍스트 벡터 — 그 시점에 디코더가 참고할 입력 정보의 요약)가 만들어진다. 이전의 Seq2Seq에서 모든 시점이 같은 $h_T$를 쓰던 것과 결정적으로 다르다. **출력 한 단어를 만들 때마다 입력의 다른 부분을 들춰본다**고 생각하면 된다.
+
+**(4) 디코더 출력** — 일반적인 디코더 RNN과 동일하지만 컨텍스트가 매 시점 갱신된다:
+
+$$
+s_i = f(s_{i-1}, y_{i-1}, c_i), \quad y_i = g(s_i, y_{i-1}, c_i)
+$$
+
+직관 비유: 학생이 긴 시험문제(입력 문장)를 풀 때, 전체를 외워서 답안(번역)을 쓰는 게 아니라 매 답안 줄을 쓸 때마다 시험지의 관련 부분을 다시 들춰본다. 어느 부분을 얼마나 들출지는 답안의 진행 상황에 따라 달라진다 — 그것이 $\alpha_{ij}$다.
+
+![Bahdanau attention 구조도. 하단에 인코더 양방향 RNN의 hidden state h1..hT가 일렬로 배치, 상단에 디코더 RNN의 시점 s_{i-1} 박스. s_{i-1}에서 모든 h_j로 화살표가 뻗어 score 계산기(작은 MLP) 박스를 거쳐 e_{i1}..e_{iT}, 그 위 softmax 박스에서 alpha_{i1}..alpha_{iT}로 변환, 가중합 기호(시그마)로 c_i 생성. c_i가 다시 디코더의 s_i 계산에 합류하는 화살표](/diagrams/week-5/attention-3.png)
+
+### 현재 트렌드
+
+Bahdanau의 결과는 충격적이었다.
+
+| 모델 | BLEU (WMT'14 En→Fr, ≤30 단어) | BLEU (>50 단어) |
+|------|-------------------------------|-----------------|
+| RNN encoder-decoder (Seq2Seq) | 26.7 | 17.0 (급락) |
+| RNNsearch (Bahdanau attention) | 28.4 | 27.0 (유지) |
+
+핵심은 단순히 점수가 올랐다는 것이 아니라 — **긴 문장에서 격차가 커졌다**는 것이다. bottleneck 가설이 정확히 맞아떨어졌고 attention이 그것을 해소했다.
+
+또 하나의 부수 효과: 학습된 $\alpha_{ij}$ 행렬을 시각화하면 **사람이 매긴 정렬과 일치**한다. 영어 "European Economic Area"가 프랑스어 "zone économique européenne"으로 어순이 뒤집혀도 attention이 정확한 단어쌍을 연결한다. 신경망이 **명시적 supervision 없이 정렬을 발견**한다는 점이 이론적으로도 인상적이었다.
+
+<Cite id="bahdanau2015attention" />
+
+---
+
+## Luong 변형과 Q/K/V 일반화
+
+### 문제: "Bahdanau attention은 좀 무겁지 않은가?"
+
+Bahdanau의 score 함수 $v^T \tanh(W_1 s + W_2 h)$는 학습 파라미터 $W_1, W_2, v$ 세 개를 사용하는 작은 신경망이다. 매 시점, 매 입력 위치마다 이 신경망을 실행해야 한다. 더 단순하면서도 효과적인 score 함수는 없을까?
+
+### 시도: Luong의 세 가지 score 함수
+
+Luong, Pham, Manning (Stanford, EMNLP 2015)은 score 계산을 단순한 형태로 정리했다. 디코더 상태를 $s_t$, 인코더 상태를 $h_j$라 할 때 세 가지 후보를 비교한다.
+
+| 변형 | Score 수식 | 특징 |
+|------|----------|------|
+| **dot** | $\text{score}(s_t, h_j) = s_t^\top h_j$ | 학습 파라미터 0개. 가장 단순. $s_t$와 $h_j$ 차원이 같아야 함 |
+| **general** | $\text{score}(s_t, h_j) = s_t^\top W h_j$ | 행렬 $W$ 하나만 학습. 차원 다를 때도 가능 |
+| **concat** | $\text{score}(s_t, h_j) = v^\top \tanh(W [s_t; h_j])$ | Bahdanau와 본질적으로 같음 |
+
+추가로 **global vs local** 구분도 도입했다 — global은 모든 입력 위치에 attention, local은 일부 윈도우만. local은 긴 문서에서 효율적이지만 정확도 손실이 있다.
+
+실험 결과 global+dot 조합이 단순함과 성능의 균형이 가장 좋았다.
+
+### 한계: "dot은 차원이 클수록 위험하다"
+
+dot product의 분산을 분석해보자. $s_t$와 $h_j$의 각 성분이 독립이고 평균 0, 분산 1이라 가정하면:
+
+$$
+\text{Var}(s_t^\top h_j) = \sum_{k=1}^{d} \text{Var}(s_{t,k} h_{j,k}) = d
+$$
+
+수식 의미: 차원 $d$가 커질수록 dot product 값의 분산이 비례해서 커진다. 즉, 큰 차원에서는 score 값이 크게 흔들린다.
+
+이것이 왜 문제인가? softmax는 입력값의 차이를 지수함수로 증폭한다. score 값이 크면 한 항이 1에 가깝고 나머지는 0에 가까워진다 — softmax가 **포화(saturation, 입력이 너무 커서 출력이 한쪽으로 쏠리고 그 부근에서 기울기가 거의 0이 되는 상태)**된다. 기울기가 사라지고 학습이 멈춘다.
+
+### 해결: $\sqrt{d_k}$ 스케일링과 Q/K/V 일반화
+
+Vaswani 팀(2017)이 [Transformer](/week/6/transformer)에서 제안한 것이 — dot 결과를 $\sqrt{d_k}$로 나누는 것. 분산을 $d \to 1$로 되돌린다. 이를 **<Term id="scaled-dot-product">scaled dot-product attention</Term>**(스케일드 닷-프로덕트 어텐션 — 내적을 $\sqrt{d_k}$로 나눠 분산을 조정한 attention)이라 부른다. 자세한 분석은 [6주차 √dk 스케일링](/week/6/sqrt-dk-scaling)에서 다시 만난다.
+
+$$
+\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}}\right) V
+$$
+
+이 한 줄에서 우리는 attention의 보편 형식을 본다. 정리하면 — 세 가지 입력이 등장한다:
+
+- $Q$ (Query, 질의 — "지금 내가 무엇을 찾고 있나?"): Bahdanau에서는 디코더 상태 $s_{i-1}$
+- $K$ (Key, 열쇠 — "각 후보가 자신을 어떻게 광고하나?"): 인코더 상태 $h_j$로부터
+- $V$ (Value, 값 — "각 후보가 실제 담고 있는 정보"): 역시 인코더 상태 $h_j$로부터
+
+**도서관 비유**(가장 유명한 직관): 도서관에서 책을 찾는 상황을 상상하자.
+
+- **Query**(질문) — 내 머릿속 질문("머신러닝에 대해 알고 싶어")
+- **Key**(책 제목) — 각 책의 제목이나 색인 카드("Deep Learning", "Pattern Recognition"...)
+- **Value**(책 내용) — 책 안에 적힌 실제 본문
+
+검색 절차는 — (1) 내 Query와 각 책의 Key가 얼마나 잘 맞는지 점수 매기기($Q K^\top$), (2) 점수를 0~1 가중치로 부드럽게 정규화(softmax), (3) 가중치만큼 각 책의 Value를 섞어 답을 만들기(가중합). 한 책만 골라 들고 가는 것이 아니라 — 관련 있는 책 여러 권을 비율대로 섞어 읽는 셈이다.
+
+이 관점에서 보면 — **Bahdanau도 Luong도 모두 $Q, K, V$ 삼각구조의 특수 경우**이다. 차이는 score 함수일 뿐.
+
+| 변형 | Score | 분산 보정 | 특징 | 출처 |
+|------|-------|----------|------|------|
+| Bahdanau (Additive) | $v^\top \tanh(W_1 Q + W_2 K)$ | 신경망이 자체 흡수 | 신경망 학습 | 2015 ICLR |
+| Luong Dot | $Q^\top K$ | 없음 | 가장 단순, 빠름 | 2015 EMNLP |
+| Luong General | $Q^\top W K$ | 없음 | 차원 다를 때 | 2015 EMNLP |
+| Scaled Dot-Product | $Q^\top K / \sqrt{d_k}$ | $\sqrt{d_k}$ 분할 | Transformer 표준 | 2017 NeurIPS |
+
+![Q/K/V 검색 비유 다이어그램. 좌측 Query 박스(질문 아이콘), 중앙에 Key 행렬과 Value 행렬이 나란히. Query가 모든 Key와 점수 계산 → softmax → 가중치 → Value들의 가중합 → 출력. 도서관 책장 일러스트와 함께 표현](/diagrams/week-5/attention-4.png)
+![Q/K/V 일반화된 attention 구조](/diagrams/week-5/attention-4.png)
+
+<Cite id="luong2015attention" />
+<Cite id="attention2017" />
+
+### 현재 트렌드
+
+Q/K/V 형식은 attention뿐 아니라 **메모리 네트워크**(memory network — 외부 메모리를 가진 신경망), **검색 증강 생성**(RAG, retrieval-augmented generation — 외부 문서를 검색해 답을 생성하는 LLM 기법), **그래프 신경망**(graph neural network — 그래프 데이터를 처리하는 신경망)까지 광범위하게 차용되었다. "찾기와 모으기"의 보편 추상화로 자리잡았다.
+
+---
+
+## Self-Attention으로 가는 다리 — 6주차로의 연결
+
+### 문제: "RNN 인코더가 정말 필요한가?"
+
+여기까지의 attention은 모두 RNN/LSTM 인코더 위에 얹혀 있었다. 인코더 hidden state $h_j$를 만드는 것은 여전히 LSTM이 시간 순서대로 처리하는 작업이다. 그런데 attention의 진짜 힘은 — **위치 사이 거리에 무관하게 직접 연결**한다는 것이다. 그렇다면 인코더 안에서도 RNN 대신 attention을 쓰면 어떨까?
+
+### 시도: Self-Attention
+
+같은 시퀀스 안에서 각 토큰이 다른 모든 토큰과 attention을 계산하면, 인코더의 hidden state를 RNN 없이도 만들 수 있다. 이것을 **<Term id="self-attention">Self-Attention</Term>**(셀프 어텐션 — Query, Key, Value가 모두 같은 시퀀스에서 나오는 attention)이라 부른다. [6주차에서 자세히 다룬다](/week/6/transformer).
+
+### 한계: "순서 정보가 사라진다"
+
+RNN은 토큰을 순서대로 처리하므로 순서 정보가 자연스럽게 들어 있다. 하지만 attention은 위치에 무관하게 모든 토큰을 동시에 본다 — 단어 순서를 바꿔도 결과가 같다(permutation-invariant). 번역에서 어순은 결정적인데 이를 잃으면 안 된다.
+
+### 해결: Positional Encoding + RNN 제거
+
+해결: 토큰 임베딩에 **위치 정보를 인코딩한 벡터**(positional encoding — 위치마다 다른 sin/cos 패턴이나 학습된 벡터)를 더한다. 이로써 attention이 순서를 인식할 수 있게 된다.
+
+이렇게 RNN을 완전히 제거하고 attention과 positional encoding만으로 구성한 것이 **Transformer**(Vaswani et al., NeurIPS 2017)이다. 논문 제목 그대로 — **"Attention Is All You Need."**
+
+### 현재 트렌드
+
+Transformer 이후 거의 모든 대규모 언어 모델이 RNN 없이 attention만으로 동작한다. RNN의 시간 축 순차 처리(병렬화 어려움)에서 attention의 행렬 연산(GPU 병렬화 친화적)으로 전환되면서 학습 규모가 폭발적으로 커질 수 있게 됐다 — GPT-3, GPT-4, Claude, Gemini 모두 이 흐름의 산물이다.
+
+<Cite id="attention2017" />
+
+---
+
+## 현대 트렌드 — Attention의 비용을 다시 풀다
+
+### 문제: "Attention 자체가 너무 비싸다"
+
+Self-attention의 시간/메모리 복잡도는 시퀀스 길이 $n$에 대해 $\mathcal{O}(n^2)$이다. 직관: 모든 쌍의 토큰 간 attention 점수가 필요하므로 $n \times n$ 행렬을 다뤄야 한다.
+
+구체적 숫자: $n = 4{,}096$, head 수 $h = 32$, FP16(half-precision, 16비트 부동소수점)이면 attention 행렬 한 head가 $4096^2 \times 2\,\text{B} = 32\,\text{MB}$, 32 head면 1GB. 이것을 학습 시 매 layer마다 저장해야 한다. 100만 토큰 컨텍스트가 목표라면 $1{,}000{,}000^2 \approx 10^{12}$ 항으로 메모리만으로도 불가능하다.
+
+### 시도: 근사 attention
+
+가장 직관적인 시도 — attention 자체를 더 싸게 근사하자.
+
+| 방법 | 아이디어 | 한계 |
+|------|---------|------|
+| **Linformer** (2020) | $K, V$를 작은 차원 $k$로 projection → $\mathcal{O}(nk)$ | task별 정확도 손실 |
+| **Performer** (2021) | softmax($QK^T$)를 random feature kernel로 근사 → $\mathcal{O}(n)$ | LLM 메인스트림에 채택 안됨 |
+| **Reformer** (2020) | Locality-Sensitive Hashing으로 비슷한 Q,K끼리만 attention | 복잡한 구현 |
+
+이들은 정확도를 일부 희생하므로 LLM 메인스트림은 채택하지 않았다. 진짜 돌파는 다른 방향에서 왔다.
+
+### 한계 재정의: "느린 건 행렬 연산이 아니라 메모리 IO이다"
+
+GPU 메모리 계층을 보자.
+
+| 계층 | 크기(H100 기준) | 대역폭 | 역할 |
+|------|---------------|------|------|
+| HBM (High Bandwidth Memory) | 80 GB | ~3 TB/s | 거대한 본 메모리 |
+| SRAM (on-chip shared memory) | ~256 KB/SM | ~19 TB/s | 빠른 작업 공간 |
+
+표준 attention 구현은 $Q, K, V$를 HBM에서 읽고, $QK^T$를 계산해 HBM에 저장하고, softmax를 위해 다시 읽고, $V$와 곱해서 또 HBM에 쓴다. **HBM 왕복이 진짜 병목** — SRAM 대비 6~7배 느리다. 비유하자면 — 책을 책상(SRAM, 좁지만 빠름)에서 보지 않고 매번 도서관 서가(HBM, 넓지만 느림)에 가서 다시 꺼내오는 셈. **Flash Attention의 IO-aware는 "GPU 안의 어느 메모리에 데이터를 두느냐가 속도를 결정한다"**는 통찰이다.
+
+### 해결 1: Flash Attention — IO를 의식한 알고리즘
+
+Tri Dao 팀(NeurIPS 2022)의 **<Term id="flash-attention">Flash Attention</Term>**(GPU 메모리 IO를 의식해 attention 행렬을 HBM에 저장하지 않고 SRAM 내에서 블록 단위로 처리하는 알고리즘)은 발상의 전환을 가져왔다.
+
+핵심 아이디어:
+
+1. **Tiling** — $Q, K, V$를 작은 블록으로 나누어 SRAM에 올린다.
+2. **Online softmax** — softmax를 블록 단위로 streaming 계산. 전체 $n \times n$ 행렬을 만들지 않는다.
+3. **Recomputation** — 역전파 시 attention 행렬이 없어도 블록을 다시 계산해서 처리.
+
+결과: BERT-large 학습 15% 빨라짐, GPT-2 3배 빨라짐, HBM 접근 9배 감소. 그리고 **exact attention** — 근사가 아니다. 같은 결과를 더 빠르게 낸다.
+
+후속 — **Flash Attention 2** (2023)은 병렬화 패턴 개선, **Flash Attention 3** (2024, arXiv:2407.08608)은 H100의 새로운 하드웨어(WGMMA, TMA)를 활용해 FP16에서 1.5~2배, FP8에서 1.2 PFLOPs/s까지 도달했다. 핵심 트릭은 — matmul과 softmax exp를 interleave해서 동시에 실행 (Tensor Core가 행렬곱을 도는 동안 special function unit이 exp를 계산).
+
+### 해결 2: MQA / GQA — KV cache 절약
+
+LLM 추론(inference, 학습된 모델로 실제 답을 생성하는 단계)에서는 **자기회귀 생성**이 일어난다. 매 새 토큰을 만들 때 이전 모든 토큰의 $K, V$를 다시 계산하지 않으려고 KV cache(이전 토큰들의 K, V를 저장해 둔 메모리)를 유지한다. LLaMA 2 70B + 4096 컨텍스트면 KV cache가 ~2.5 GB. 매 토큰 생성마다 이 전체를 HBM에서 다시 읽어야 한다 — 그게 추론 속도를 결정한다.
+
+| 변형 | Q heads | KV heads | KV cache 크기 |
+|------|--------|---------|--------------|
+| **MHA** (Multi-Head, 표준) | $h$ | $h$ | $\propto h$ |
+| **MQA** (Multi-Query, Shazeer 2019) | $h$ | 1 | $1/h$로 감소 |
+| **GQA** (Grouped-Query, Ainslie 2023) | $h$ | $g$ ($1 < g < h$) | $g/h$로 감소 |
+
+GQA는 MHA(품질)와 MQA(속도)의 절충이다. LLaMA 2 70B는 64 query head + 8 KV group(GQA)을 써서 KV cache를 8배 줄였다. LLaMA 3, Mistral, Mixtral, GPT-4(추정)이 모두 GQA를 채택 — **사실상 표준이 되었다.**
+
+### 해결 3: Sliding Window — 지역 attention
+
+**Mistral 7B**(Jiang et al. 2023)는 각 토큰이 가까운 $W = 4096$개 토큰만 본다. 한 layer의 receptive field(한 토큰이 영향받는 범위)는 $W$이지만, 32개 layer를 쌓으면 $32 \times 4096 \approx 131{,}000$ 토큰까지 누적 receptive field가 확장된다. CNN의 [지역성(locality)](/week/3/inductive-bias)과 같은 inductive bias.
+
+### 현재 트렌드: 100만 토큰 컨텍스트
+
+2024-2026 현재, Gemini 1.5와 Claude 3 같은 모델이 **100만 토큰 컨텍스트**를 지원한다. 이를 가능하게 한 조합:
+
+1. **Flash Attention** — $\mathcal{O}(n^2)$의 메모리 상수를 줄여 더 큰 $n$이 가능
+2. **GQA** — KV cache 압축으로 추론 가능
+3. **RoPE 확장**(Rotary Position Embedding의 frequency를 확장해 학습 길이를 넘어선 일반화) — NTK-aware, YaRN 등의 기법
+4. **선택적 sparse attention** — 모든 layer에 dense attention을 쓰지 않음
+
+대안 흐름: **Mamba**(2023)와 같은 SSM(State Space Model — RNN의 현대적 후예) 계열이 attention 없이 long context를 노린다. 그러나 적어도 2026년 현재 attention이 여전히 표준이다 — 구조의 단순함과 GPU 친화성이 너무 강력하다.
+
+![현대 attention 최적화 4분면 다이어그램. 좌상: Flash Attention(IO-aware tiling, HBM↔SRAM 화살표), 우상: MQA/GQA(query head는 많고 KV head는 적은 그림), 좌하: Sliding Window(대각선 띠 형태의 attention mask), 우하: RoPE 확장(주파수 곡선). 가운데에 '100만 토큰 컨텍스트' 라벨](/diagrams/week-5/attention-5.png)
+![현대 attention 최적화 기법](/diagrams/week-5/attention-5.png)
+
+<Cite id="dao2022flashattention" />
+
+---
+
+## 정리: 다음 단계로
+
+이 토픽에서 배운 핵심:
+
+1. **Seq2Seq (Sutskever 2014)** — 인코더 LSTM이 입력을 한 개의 컨텍스트 벡터로 압축, 디코더 LSTM이 그것을 풀어서 출력 생성. 신경망 하나로 번역을 끝까지 학습.
+2. **Bottleneck 한계** — 50단어와 5단어가 같은 차원에 압축되어 30+ 단어에서 BLEU 급락. 정보 이론적 한계.
+3. **Bahdanau Attention (2015)** — 디코더가 매 시점마다 인코더의 모든 hidden state에 가중치 $\alpha_{ij}$를 학습하여 가중합. soft alignment의 발견.
+4. **Luong 변형 (2015)** — dot/general/concat 세 가지 score 함수. dot의 차원 분산 문제 발견.
+5. **Q/K/V 일반화** — 모든 attention은 Query가 Key들과 점수를 계산해 Value를 가중합하는 형태. 도서관 검색 비유.
+6. **Scaled Dot-Product (2017)** — $\sqrt{d_k}$ 스케일링으로 softmax 포화 방지. Transformer의 표준.
+7. **현대 트렌드** — Flash Attention(IO-aware), MQA/GQA(KV cache 절약), Sliding Window(Mistral), RoPE 확장. 2024년 100만 토큰 컨텍스트의 기반.
+
+Bahdanau가 RNN 위에 attention을 얹은 것이 시작이었다면, 6주차에서 만나는 Transformer는 한 걸음 더 나간다 — **"RNN을 빼고 attention만 남기자."** 그것이 ["Attention Is All You Need"](/week/6/transformer)의 메시지이고, 우리가 지금 쓰는 모든 거대 언어 모델의 직계 조상이다.
+
+다음 단계:
+
+- **[Transformer 구조](/week/6/transformer)** — RNN 없이 self-attention과 positional encoding만으로 동작하는 아키텍처. 이 토픽의 Q/K/V 일반화가 정확히 그곳의 self-attention 수식이 된다.
+- **[√dk 스케일링](/week/6/sqrt-dk-scaling)** — 이 토픽에서 짧게 다룬 Luong dot의 분산 문제와 Vaswani의 해결책을 수학적으로 깊이 분석.
+- **[FFN · Residual · LayerNorm](/week/6/ffn-residual)** — Transformer 블록의 나머지 부품들. [4주차 ResNet](/week/4/resnet)의 skip connection이 여기서 다시 등장한다.
+- **[BERT vs GPT](/week/6/bert-gpt)** — 같은 Transformer에서 갈라진 두 방향. 인코더-only(이해)와 디코더-only(생성).
+
+Bahdanau가 던진 질문 — "디코더는 어디를 봐야 하는가?" — 은 단순한 번역 문제가 아니라, 모든 정보 처리 시스템의 보편 질문이었다. 답은 — **"학습으로 결정한다."** 그 단순한 답이 지난 10년의 AI 혁명을 만들었다.
+
+<Cite id="cs224n" />
+<Cite id="goodfellow2016" />

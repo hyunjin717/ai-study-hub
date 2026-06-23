@@ -1,0 +1,388 @@
+
+## 이 토픽을 공부하는 이유
+
+[5주차 텍스트 임베딩](/week/5/text-embedding)에서 우리는 <Term id="tokenization">토큰화</Term>(긴 문장을 의미를 가진 작은 조각들로 자르고 각 조각에 정수 번호표를 붙이는 작업)가 신경망 입력의 첫 단계라는 사실을 배웠다.
+거기서는 "단어 단위는 어휘가 폭발하고 OOV(처음 보는 단어)가 발생하니 서브워드를 쓴다"는 결론까지만 봤다.
+
+이 토픽은 그 결론 뒤의 **알고리즘**으로 들어간다.
+어떻게 어휘를 학습하는가? 왜 BERT는 WordPiece를 쓰고 GPT는 BPE를 쓰는가? 한국어가 영어보다 토큰을 2배 더 쓰는 이유는 무엇인가? GPT-4가 'strawberry'의 r을 못 세는 이유는 토크나이저 때문인가?
+이 모든 질문이 토크나이저 학습 알고리즘의 차이로 귀결된다.
+
+토크나이저는 한 번 결정되면 바꾸기 어렵다. 어휘를 바꾸면 임베딩 행렬을 처음부터 다시 학습해야 한다.
+그러니 모델 설계자가 하는 결정 중 가장 빨리, 그리고 가장 오래 영향을 남기는 결정이 토크나이저다.
+
+<Cite id="cs224n" />
+
+---
+
+## 문제: 단어 단위로는 부족하다
+
+### 시도 1: 단어를 그대로 토큰으로 쓰자
+
+가장 직관적인 방법이다. 공백과 구두점으로 쪼갠다.
+
+> "I love NLP." → ["I", "love", "NLP", "."]
+
+각 단어에 정수 ID를 부여하고, 어휘 사전에 등록한다.
+영어라면 SpaCy 풀 어휘는 약 84,000개. 흔한 자연어 코퍼스에서 자주 나오는 단어는 1만~3만 개 정도다.
+
+### 한계 1: 어휘 폭발과 OOV
+
+문제는 두 가지다.
+
+- **어휘 폭발.** 한국어는 어절·활용형까지 포함하면 수십만 개에 달한다. "먹다, 먹었다, 먹겠습니다, 먹는중"이 모두 별개의 토큰이 된다. 임베딩 행렬이 어휘 크기 $V$에 비례해 커진다.
+- **OOV (Out-Of-Vocabulary).** 학습 시 못 본 단어는 처리 불가다. 신조어("챗지피팅"), 오타("apple" → "appel"), 합성어("브런치카페")가 모두 미지의 영역으로 떨어져서 `<UNK>` 토큰 하나로 뭉뚱그려진다.
+
+수치로 보자. WMT 영-독 번역에서 단어 단위 NMT는 학습 어휘 5만으로도 테스트 코퍼스의 약 5%가 OOV였다 (Sennrich et al., ACL 2016, [arXiv:1508.07909](https://arxiv.org/abs/1508.07909)).
+그 5%가 사람 이름·지명·드문 합성어처럼 정보 밀도가 가장 높은 단어들이다.
+
+### 시도 2: 글자 단위로 쪼개자
+
+반대 극단으로 가보자. 알파벳 26자 + 숫자 + 기호로 어휘를 만들면 어휘 크기는 100 미만, OOV는 절대 없다.
+
+### 한계 2: 시퀀스가 너무 길어진다
+
+문제는 **시퀀스 길이**다. "tokenization"이 한 토큰이 아니라 12개 글자 토큰이 된다.
+<Term id="self-attention">Self-Attention</Term>의 계산 비용은 시퀀스 길이 $n$에 대해 $O(n^2)$이다. 글자 단위로 쪼개면 같은 문장의 시퀀스가 4-6배 길어지고, attention 비용은 16-36배가 된다.
+
+또한 "to"·"ke"·"n" 각 글자에는 의미가 거의 없다. 모델이 의미 있는 단위를 처음부터 재구성해야 한다.
+
+### 해결 방향: 서브워드 — 단어와 글자 사이
+
+자주 쓰는 단어는 통째로 두고, 드문 단어만 의미 있는 조각으로 쪼갠다.
+
+> "tokenization" → ["token", "ization"]
+> "unaffordable" → ["un", "afford", "able"]
+> "안녕하세요" → ["안녕", "하세요"]
+
+이 절충안이 **서브워드 토큰화**다. 어휘 크기는 30k~100k 수준으로 유지되고, OOV는 사라진다 — 처음 보는 단어도 서브워드의 합으로 쓸 수 있기 때문이다.<Cite id="cs224n" />
+
+문제는 "어떤 조각으로 쪼갤지를 누가 정하는가?"다.
+사람이 일일이 정의하면 언어마다 규칙이 다르고 노동 비용이 폭증한다.
+**데이터로부터 자동으로 학습**해야 한다. 그것이 BPE·WordPiece·SentencePiece가 푸는 문제다.
+
+![단어 vs 글자 vs 서브워드 토큰화 비교 — 같은 문장 'tokenization is unaffordable'을 세 방식으로 쪼갠 결과와 어휘 크기·시퀀스 길이·OOV 발생 여부를 표로 정리](/diagrams/week-6/tokenizer-1.png)
+
+---
+
+## BPE — 자주 나오는 쌍을 반복적으로 합치기
+
+### 문제: "어떤 부분 문자열을 토큰으로 만들지 자동으로 정하려면?"
+
+직관은 단순하다. **자주 함께 나오는 쌍을 한 토큰으로 묶자.**
+"e"와 "s"가 늘 같이 등장한다면 "es"를 새 토큰으로 만든다. 그 다음 "es"와 "t"가 자주 같이 나온다면 "est"를 만든다. 이렇게 반복하면 "newest"·"widest"·"slowest"의 공통 어미 "est"가 하나의 토큰이 된다.
+
+### 시도: BPE의 5단계 알고리즘
+
+원래 BPE는 1994년 Philip Gage가 제안한 **데이터 압축 알고리즘**이었다 (Gage 1994, "A New Algorithm for Data Compression").
+2016년 Sennrich et al.이 이를 NMT에 적용하면서 NLP의 표준이 되었다 ([arXiv:1508.07909](https://arxiv.org/abs/1508.07909)).
+
+알고리즘:
+
+1. **초기화.** 코퍼스의 모든 단어를 글자 단위로 쪼개고, 단어 끝 표시 `</w>`를 붙인다. 어휘는 등장한 모든 글자 + `</w>`.
+2. **쌍 빈도 계산.** 모든 인접 토큰 쌍의 등장 횟수를 센다.
+3. **최빈 쌍 머지.** 가장 자주 등장한 쌍을 하나의 새 토큰으로 합친다. 어휘에 추가.
+4. **반복.** 원하는 어휘 크기에 도달할 때까지 2-3을 반복.
+5. **추론.** 새 텍스트를 토큰화할 때는 학습된 머지 규칙을 같은 순서로 적용.
+
+구체적 예시로 보자.
+
+```python
+# Sennrich 2016 논문의 정통 예시 코퍼스
+corpus = {
+    "low</w>":     5,   # low가 5번 등장
+    "lower</w>":   2,   # lower가 2번 등장
+    "newest</w>":  6,   # newest가 6번 등장
+    "widest</w>":  3,   # widest가 3번 등장
+}
+
+# Step 0: 초기 어휘 (글자 + </w>)
+# {l, o, w, e, r, n, s, t, i, d, </w>}
+
+# Step 1: 인접 쌍 빈도 계산
+# (e, s): 6+3 = 9   ← 최빈
+# (s, t): 6+3 = 9   ← 동률
+# (l, o): 5+2 = 7
+# (o, w): 5+2 = 7
+# ...
+
+# Step 2: (e, s)를 'es'로 머지
+# newest → [n, e, w, es, t]
+# widest → [w, i, d, es, t]
+
+# Step 3: (es, t)를 'est'로 머지 (9회)
+# newest → [n, e, w, est]
+# widest → [w, i, d, est]
+
+# Step 4: (est, </w>)를 'est</w>'로 머지 (9회)
+# Step 5: (l, o)를 'lo'로 머지 (7회)
+# Step 6: (lo, w)를 'low'로 머지 (7회)
+# ...
+```
+
+머지 횟수를 충분히 늘리면 자주 쓰는 단어("low", "newest")는 한 토큰이 되고, 드문 단어는 의미 있는 조각의 합이 된다.
+중요한 성질: **학습 시 못 본 단어 'lowest'도** "low" + "est"로 자연스럽게 분해된다. OOV가 사라진 것이다.
+
+![BPE 학습 5단계 — 'low/lower/newest/widest' 코퍼스가 글자 단위에서 시작해 단계별로 'es', 'est', 'lo', 'low'가 만들어지는 과정. 각 단계마다 합쳐진 쌍을 색으로 강조](/diagrams/week-6/tokenizer-2.png)
+
+### 한계와 변형: byte-level BPE (GPT-2 이후)
+
+문자 단위 BPE의 한 가지 문제는 **유니코드 문자가 너무 많다는 것**이다. 이모지, 한자, 아랍어, 특수 기호를 모두 글자로 다루면 초기 어휘가 폭발한다. 또 학습 코퍼스에 안 나온 글자가 등장하면 OOV가 다시 살아난다.
+
+GPT-2가 도입한 **byte-level BPE**는 글자 대신 **UTF-8 바이트**(0~255, 256개)에서 시작한다 (Radford et al. 2019, "Language Models are Unsupervised Multitask Learners").
+어떤 텍스트도 UTF-8 바이트열로 표현되므로 OOV가 **수학적으로 불가능**하다.
+
+GPT-2 어휘 50,257 = 256(바이트) + 50,000(머지) + 1(EOT 특수 토큰).
+GPT-3·GPT-4의 cl100k_base, GPT-4o의 o200k_base 모두 이 byte-level BPE 계열이다 (OpenAI [tiktoken](https://github.com/openai/tiktoken) 라이브러리에서 오픈소스로 공개).
+
+```python
+# OpenAI tiktoken (오픈소스)
+import tiktoken
+enc = tiktoken.get_encoding("cl100k_base")  # GPT-3.5/4
+print(enc.encode("Hello, 안녕!"))
+# [9906, 11, 220, 53075, 226, 76368, 0]
+# 영어 'Hello'는 1 토큰, ',' 1, ' '+'안' 2, '녕' 1, '!' 1
+```
+
+### 현재 트렌드: 어휘 크기의 진화
+
+| 모델 | 토크나이저 | 어휘 크기 | 비고 |
+|------|----------|---------|------|
+| GPT-2 (2019) | byte-level BPE | 50,257 | 영어 중심 |
+| GPT-3 (2020) | byte-level BPE | 50,257 | GPT-2와 동일 |
+| GPT-3.5/4 (cl100k) | byte-level BPE | ≈100,000 | 다국어 + 코드 |
+| GPT-4o (o200k) | byte-level BPE | ≈200,000 | 다국어·이모지·수식 강화 |
+| Llama 2 (2023) | SentencePiece BPE | 32,000 | 영어 중심 |
+| Llama 3 (2024) | SentencePiece BPE | 128,256 | 다국어 — Llama 2 대비 -15% 토큰 |
+| Gemma (2024) | SentencePiece | 256,128 | 가장 큰 어휘 |
+
+어휘가 커지는 이유는 명확하다. **같은 컨텍스트 길이에 더 많은 정보를 담기 위해서.**
+한 토큰이 더 긴 텍스트를 담으면 같은 4096 토큰 컨텍스트가 더 긴 문서에 해당한다.
+
+---
+
+## WordPiece — 우도 기준 BPE 변형
+
+### 문제: "빈도가 가장 좋은 머지 기준일까?"
+
+BPE는 단순히 가장 자주 나온 쌍을 합친다.
+하지만 "the" 같은 흔한 단어 안의 ("t", "h")는 빈도는 높지만, 사실 "th"가 "t"와 "h"보다 정보를 더 담는 단위인지는 또 다른 문제다.
+
+### 시도: 학습 데이터의 우도 증가량으로 머지 결정
+
+WordPiece는 2012년 Schuster & Nakajima가 일본어·한국어 음성 검색을 위해 제안했다 (Schuster & Nakajima 2012, ICASSP — "Japanese and Korean Voice Search").
+이후 BERT(2018)가 채택하면서 NLP의 또 한 축이 됐다.<Cite id="devlin2019" />
+
+머지 기준은 다음 점수로 바뀐다.
+
+$$
+\text{score}(A, B) = \frac{\text{freq}(AB)}{\text{freq}(A) \cdot \text{freq}(B)}
+$$
+
+여기서 freq는 학습 코퍼스 안 등장 횟수다.
+이 점수가 큰 쌍을 합친다. 직관: **A와 B가 각자 자주 나오는 흔한 토큰일수록, 그 둘이 함께 나올 때 합치면 정보 손실이 크다.**
+반대로, A와 B가 드문데 함께 자주 나타나면(예: "to"+"ken") 합쳐도 정보가 거의 안 빠진다.
+
+이는 **<Term id="mle">최대우도추정</Term>**(Maximum Likelihood Estimation — 관측 데이터가 가장 잘 나올 모델 파라미터를 고르는 통계 원리)의 관점이다.
+머지 후 학습 데이터의 우도가 가장 많이 증가하는 쌍을 선택한다는 뜻이다.
+
+### 표기 차이: ## prefix
+
+WordPiece는 단어 중간에 등장하는 토큰에 `##`를 붙인다.
+
+> "tokenization" → ["token", "##ization"]
+> "unaffordable" → ["un", "##aff", "##ord", "##able"]
+
+`##`은 "이 토큰은 앞 토큰에 이어 붙여라"라는 신호다. 이 표기 덕에 **detokenization**(토큰을 다시 원문으로 합치기)이 모호함 없이 가능하다.
+
+### 한계: 영어 중심, 공백 의존
+
+WordPiece도 BPE처럼 사전에 단어 단위 분리(pre-tokenization)를 한다. 공백·구두점으로 자른 뒤 각 단어 안에서 서브워드 머지를 진행한다.
+한국어처럼 어절 안에서 형태소 경계가 흐릿한 언어는 이 사전 분리가 잘 맞지 않는다.
+
+### 현재 트렌드
+
+WordPiece는 BERT 계열(BERT, DistilBERT, ELECTRA, RoBERTa 일부)에서 여전히 표준이다.
+하지만 새 모델 대부분은 SentencePiece 또는 byte-level BPE로 이동했다 — 다국어 지원과 사전 처리 단순화 때문이다.
+
+![같은 문장의 BPE vs WordPiece vs SentencePiece 토큰화 비교 표 — 'tokenization is unaffordable'을 GPT-2(BPE+Ġ), BERT(WordPiece+##), T5(SentencePiece+▁)가 각각 어떻게 쪼개는지, 토큰 개수와 표기 차이까지 한눈에](/diagrams/week-6/tokenizer-3.png)
+
+---
+
+## SentencePiece — 언어 독립적 토크나이저
+
+### 문제: "공백이 의미가 없는 언어는 어떻게?"
+
+BPE와 WordPiece는 둘 다 **공백으로 단어를 먼저 분리**한 뒤 그 안에서 머지를 한다.
+영어는 공백이 단어 경계라서 잘 맞는다. 그러나 일본어·중국어·태국어는 공백이 거의 없다. 한국어는 공백이 있지만 어절(공백 단위) 안에 여러 형태소가 들어 있다.
+
+이런 언어를 처리하려면 사전 토큰화 단계 자체를 없애거나, 공백 자체를 일반 문자처럼 다뤄야 한다.
+
+### 시도: 공백을 토큰으로 다루는 SentencePiece
+
+Google의 Kudo & Richardson(2018)이 제안한 SentencePiece는 텍스트를 **raw 문자열**(또는 raw byte stream)로 받아 어떤 사전 처리도 하지 않는다 ([arXiv:1808.06226](https://arxiv.org/abs/1808.06226), EMNLP 2018 System Demo).
+
+비결은 **공백을 일반 토큰 ▁(U+2581)으로 치환**하는 것이다.
+
+> 입력: "I love NLP"
+> 치환: "▁I▁love▁NLP"
+> 토큰화: ["▁I", "▁love", "▁N", "LP"]
+
+▁가 토큰의 시작이라면 그 앞에 공백이 있다는 뜻이다.
+이 트릭으로 detokenization도 모호함 없이 가능하다 — ▁를 공백으로 되돌리면 끝.
+
+### 두 알고리즘: BPE와 Unigram LM
+
+SentencePiece는 **라이브러리** 이름이고, 그 안에 두 토큰화 알고리즘이 들어 있다.
+
+1. **BPE 모드.** 위에서 본 BPE를 raw 문자열에 그대로 적용. 사전 분리 없이.
+2. **Unigram LM 모드.** Kudo(2018)이 별도로 제안한 알고리즘 ([arXiv:1804.10959](https://arxiv.org/abs/1804.10959), "Subword Regularization", ACL 2018).
+
+Unigram LM은 BPE와 반대 방향이다. **큰 후보 어휘에서 시작해 토큰을 하나씩 제거**한다.
+
+알고리즘:
+1. 큰 후보 어휘(예: 100만 개)로 시작 — 모든 자주 등장하는 부분 문자열 포함.
+2. 각 토큰에 확률 $p(t)$를 부여하는 unigram 언어 모델 학습.
+3. 코퍼스 전체 우도 $\sum_x \log P(x)$ 계산.
+4. 각 토큰을 제거했을 때 우도 감소량을 계산. 감소가 가장 적은 10-20%를 어휘에서 삭제.
+5. 원하는 어휘 크기까지 2-4 반복.
+
+이 방식의 장점: **한 단어를 여러 가지로 분할 가능**하다. "tokenization"이 ["token","ization"]일 수도, ["to","ken","ization"]일 수도 있다. 각 분할에 확률이 부여되며, 학습 시 다른 분할을 샘플링하면 데이터 증강 효과("subword regularization")도 얻는다.
+
+### 현재 트렌드: 다국어 LLM의 표준
+
+SentencePiece는 다국어 LLM의 사실상 표준이 됐다.
+
+- **T5, mT5**: SentencePiece Unigram
+- **ALBERT, XLNet**: SentencePiece Unigram
+- **Llama 1/2/3**: SentencePiece BPE 모드
+- **Mistral, Gemma**: SentencePiece BPE
+
+이유는 단순하다. raw 문자열을 그대로 받기 때문에 다국어 학습 데이터를 사전 처리 없이 합칠 수 있고, 공백 처리에 일관성이 있다.
+
+---
+
+## 토크나이저 선택의 영향
+
+### 어휘 크기 vs 시퀀스 길이 트레이드오프
+
+토크나이저 설계의 핵심 다이얼은 **어휘 크기 $V$**다. 두 가지가 직접 영향을 받는다.
+
+| 어휘 크기 | 임베딩 행렬 | 평균 시퀀스 길이 | 메모리 |
+|----------|-----------|----------------|-------|
+| 작다 (8k) | 작음 | 길어짐 | attention $O(n^2)$ ↑ |
+| 크다 (200k) | 큼 ($V \times d$) | 짧아짐 | embedding/softmax 비용 ↑ |
+
+수식으로 보면 한 모델의 토큰 관련 메모리는 대략
+
+$$
+\text{Memory} \propto V \cdot d_{\text{model}} + n^2 \cdot h
+$$
+
+여기서 $d_{\text{model}}$은 임베딩 차원, $n$은 시퀀스 길이, $h$는 attention head 수다.
+$V$를 키우면 첫 항이 커지고, $n$이 줄어 두 번째 항이 작아진다. 어디서 균형을 잡을지가 토크나이저 설계 결정이다.
+
+실무적 sweet spot:
+- **30k**: 영어 단일 도메인 (BERT)
+- **50k**: 영어 + 약간의 다국어 (GPT-2/3)
+- **100k-128k**: 본격 다국어 (cl100k_base, Llama 3)
+- **200k-256k**: 다국어 + 코드 + 수식 + 이모지 (o200k_base, Gemma)
+
+![어휘 크기 vs 시퀀스 길이 트레이드오프 — x축 어휘 크기(1k, 10k, 30k, 50k, 100k, 200k), y축 좌측 평균 토큰 수(감소 곡선), y축 우측 임베딩 행렬 크기(증가 곡선). 두 곡선의 교차점이 실무 선택점](/diagrams/week-6/tokenizer-4.png)
+
+### 한국어 토큰화 효율
+
+같은 한국어 문장 "안녕하세요 NLP를 배우는 학생입니다"를 토크나이저별로 비교하면:
+
+| 토크나이저 | 어휘 | 토큰 수 | 비고 |
+|----------|------|--------|------|
+| GPT-2 BPE | 50k | 약 18-22 | 한글이 거의 글자 단위로 쪼개짐 |
+| GPT-3.5/4 cl100k | 100k | 약 12-14 | 일부 한국어 어휘 포함 |
+| GPT-4o o200k | 200k | 약 6-8 | 한국어 일반 어휘 다수 단일 토큰화 |
+| Llama 3 | 128k | 약 8-10 | 다국어 어휘 |
+| KoBERT | 8k | 약 10-12 | 한국어 특화 학습 |
+
+최근 분석에 따르면 한국어는 영어 대비 평균 **2.36배** 더 많은 토큰이 필요하다 (Frontiers AI 2025; "Working with CJK text in GenAI pipelines", tonybaloney.github.io).
+한자를 쓰는 일본어·중국어는 4-5배까지 간다.
+원인: BPE가 학습 코퍼스(주로 영어 중심) 빈도로 머지하기 때문에 CJK 문자 쌍은 충분한 머지 기회를 못 받는다.
+
+이는 **API 비용**과 **컨텍스트 효율**에 직접 영향을 미친다.
+같은 4096 토큰 컨텍스트에 영어 약 3000단어 vs 한국어 약 1300단어가 들어간다.
+
+### BERT vs GPT — 같은 Transformer, 다른 토크나이저
+
+[6주차 BERT vs GPT](/week/6/bert-gpt)에서 우리는 두 모델이 같은 <Term id="transformer">Transformer</Term> 블록에서 출발해 인코더 vs 디코더로 갈라졌다는 사실을 본다.
+사실 **토크나이저도 다르다**.
+
+- <Term id="bert">BERT</Term>: WordPiece 30k. 영어 위키피디아 + BookCorpus 중심.
+- <Term id="gpt">GPT</Term>-2/3: byte-level BPE 50k. 웹 크롤(WebText) 중심.
+- GPT-3.5/4: byte-level BPE 100k.
+- GPT-4o: byte-level BPE 200k.
+
+같은 텍스트를 입력해도 두 모델은 다른 토큰 시퀀스를 본다. 이것이 모델 비교를 단순화하기 어렵게 만드는 이유 중 하나다.
+
+---
+
+## 현재 트렌드 — 2024-2026
+
+### 토큰화 실패 사례: "strawberry의 r은 몇 개?"
+
+2024년 화제가 된 현상이 있다. GPT-4에게 "strawberry에 r이 몇 개 있어?"라고 물으면 자주 2개라고 답한다.
+
+원인은 토크나이저다. GPT-4o BPE는 'strawberry'를 ['st', 'raw', 'berry'] 3개 토큰으로 쪼갠다.
+모델이 학습한 단위는 **글자가 아니라 토큰**이다. 'st'·'raw'·'berry' 안에서 'r'을 세려면 모델이 각 토큰의 글자 구성을 학습으로부터 알아야 하는데, 그 신호는 미약하다.
+
+같은 문제가 숫자에도 발생한다. '2024'가 한 토큰일 수도, '20'+'24' 두 토큰일 수도 있다. 이 토큰화 결과에 따라 산술 정확도가 달라진다 ("Counting Ability of LLMs and Impact of Tokenization", [arXiv:2410.19730](https://arxiv.org/abs/2410.19730)).
+
+OpenAI의 o1(코드명 'Strawberry')은 reasoning chain으로 이 문제를 우회한다 — 글자를 하나씩 출력하며 세는 단계를 거친다. 토크나이저 자체의 한계는 그대로 남아 있다.
+
+### 토크나이저 없는 모델의 부활
+
+이 한계 때문에 **token-free** 모델 연구가 다시 활발해졌다.
+
+- **ByT5 (2022)**: T5를 UTF-8 바이트 단위로 학습. 토크나이저 없음. 노이즈에 강하지만 시퀀스가 4-6배 길어 처리량 0.75×.
+- **MambaByte (Wang 2024)**: <Term id="mamba">Mamba</Term> SSM(State Space Model)으로 byte-level 학습. 350M 파라미터에서 byte-level Transformer를 능가.
+- **Meta BLT (Byte Latent Transformer, Dec 2024)**: entropy 기반 dynamic patching — 정보가 적은 바이트는 묶고, 많은 바이트만 길게. Llama 3 8B 수준 성능, 추론 FLOPs 50% 절감.
+- **SuperBPE (COLM 2025)**: 단어 경계를 넘는 'superword' 토큰을 학습하는 두 단계 BPE.
+
+이 흐름의 공통 메시지: **고정 어휘 BPE가 영원한 정답은 아니다.** 입력에 따라 토큰 길이를 동적으로 조정하는 방향이 다음 세대다.
+
+### 다국어·도메인 특화
+
+또 한 갈래는 **언어 특화 토크나이저**다. 사전학습 모델의 어휘를 한국어/일본어/중국어로 확장하는 vocabulary extension 기법이 주목받는다 ("How does a Language-Specific Tokenizer affect LLMs?", [arXiv:2502.12560](https://arxiv.org/abs/2502.12560)).
+한국어 LLM(KULLM, EEVE, KoAlpaca 등)은 Llama 토크나이저 위에 한국어 토큰을 수만 개 추가해 토큰 효율을 2-3배 높인다.
+
+OpenAI의 o200k_base도 이 방향이다. cl100k 대비 다국어·이모지·수식 토큰을 대폭 늘려, 한국어·중국어·일본어 텍스트의 토큰 수가 절반 가까이 줄었다.
+
+### 토크나이저는 모델보다 먼저 결정된다
+
+실무 교훈:
+- **토크나이저는 한 번 정해지면 바꾸기 어렵다.** 어휘 변경 = 임베딩 행렬 처음부터 재학습.
+- **다국어 모델이라면 SentencePiece 또는 byte-level BPE.** WordPiece는 사전 분리에 의존해 비영어에 약하다.
+- **도메인 특화(의료·법률·코드)는 어휘 확장 검토.** 일반 BPE가 도메인 용어를 비효율적으로 쪼갠다.
+- **토큰 카운트는 비용이다.** API 가격은 토큰 단위. 한국어가 영어의 2.36배 비싸다는 사실은 비즈니스 결정에 영향을 미친다.
+
+---
+
+## 정리: 다음 단계로
+
+이 토픽에서 배운 것을 한 줄로 요약하면:
+
+> **토크나이저는 모델이 보는 세계의 입자(particle)를 결정하는 알고리즘이다.**
+
+세 가지 표준 알고리즘:
+1. **BPE** (Sennrich 2016): 가장 자주 나오는 쌍을 반복 머지. GPT 계열의 byte-level BPE가 표준.
+2. **WordPiece** (Schuster 2012, BERT 채택): 우도 증가가 큰 쌍을 머지. `##` prefix로 단어 중간 표기.
+3. **SentencePiece** (Kudo 2018): 공백을 일반 토큰 ▁로 다뤄 언어 독립. BPE/Unigram LM 두 알고리즘 지원. 다국어 LLM 표준.
+
+핵심 트레이드오프: **어휘 크기 ↔ 시퀀스 길이**.
+30k(BERT) → 50k(GPT-2) → 128k(Llama 3) → 200k(GPT-4o)로의 진화는 다국어 효율을 높이기 위한 어휘 확장의 흐름이다.
+
+[6주차 BERT vs GPT](/week/6/bert-gpt)에서 두 모델은 같은 Transformer 위에 다른 토크나이저(WordPiece vs BPE)를 얹은 결과로 본다.
+[Scaling Law](/week/6/scaling-law)에서는 어휘 크기가 모델 파라미터·학습량과 어떤 관계로 함께 커지는지를 본다.
+
+마지막 질문: 토크나이저 자체가 사라질 수도 있다. ByT5·MambaByte·BLT 같은 byte-level/dynamic 모델이 BPE를 대체할 가능성. 2026년 현재는 BPE가 압도적 표준이지만, 5년 뒤에는 다른 풍경일 수 있다.
+
+<Cite id="cs224n" />
+<Cite id="devlin2019" />
+<Cite id="bojanowski2017fasttext" />
